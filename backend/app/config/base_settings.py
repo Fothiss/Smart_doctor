@@ -6,36 +6,18 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-"""Корень ``backend/`` — от него считаются пути по умолчанию."""
-
 PROJECT_ROOT = BACKEND_DIR.parent
-"""Корень репозитория."""
-
 ENV_FILES = (PROJECT_ROOT / ".env", BACKEND_DIR / ".env")
-"""Файлы окружения в порядке возрастания приоритета: побеждает ``backend/.env``.
-
-Пути считаются от этого файла, а не от текущего каталога: запуск из любого места
-читает одни и те же ``.env``. Раньше пути были относительными и при запуске
-из другого каталога молча не находились — настройки откатывались к дефолтам кода.
-"""
 
 
 class BaseEnvSettings(BaseSettings):
-    """Общее чтение окружения для настроек бэкенда.
-
-    ``extra="ignore"`` — вынужденная мера: корневой ``.env`` общий с Docker Compose
-    (``POSTGRES_*``, ``BACKEND_PORT``, ``FRONTEND_PORT``), а ``extra="forbid"`` уронил бы
-    чтение этих файлов. От опечаток защищают ``validation_alias`` у каждого поля и
-    ``tests/test_settings.py``: он сверяет ``.env.example`` с объявленными алиасами.
-
-    ``populate_by_name=True`` — настройки можно собрать и аргументами по имени поля,
-    а не только переменными окружения: так их подменяют тесты и DI.
-    """
+    """Общее чтение окружения для настроек бэкенда."""
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILES,
         env_file_encoding="utf-8",
         case_sensitive=False,
+        env_ignore_empty=True,
         extra="ignore",
         populate_by_name=True,
     )

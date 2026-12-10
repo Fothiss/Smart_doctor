@@ -5,12 +5,12 @@ FastAPI-сервис проверки врачебных протоколов. �
 
 ## Запуск
 
-Точка входа одна и та же локально и в контейнере: `python app/__main__.py`.
+Точка входа одна и та же локально и в контейнере: `uv run smart-doctor`.
 
 ```bash
 cd backend
 uv sync                            # поставить зависимости в .venv
-uv run python app/__main__.py      # http://127.0.0.1:8000, /docs — Swagger
+uv run smart-doctor      # http://127.0.0.1:8000, /docs — Swagger
 ```
 
 `uv run` сам подставляет интерпретатор из `.venv`. Без него нужен активированный venv: `uv sync`
@@ -83,7 +83,7 @@ PDF и метаданные клинреков лежат в `backend/storage/gu
 
 | Задача | Команда |
 |---|---|
-| Запуск | `uv run python app/__main__.py` |
+| Запуск | `uv run smart-doctor` |
 | Тесты | `uv run pytest -v` |
 | Линт | `uv run ruff check .` |
 | Добавить зависимость | `uv add <package>` |

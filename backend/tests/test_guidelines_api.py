@@ -9,9 +9,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from app.api.routers.guidelines import get_guideline_service
+from app.application.guidelines import GuidelineService
 from app.main import create_app
-from app.routers.guidelines import get_guideline_service
-from app.services.guidelines import GuidelineService
 
 ICD_CODES: tuple[str, ...] = ("I10",)
 """Коды МКБ, с которыми загружается клинрек по умолчанию в проверках."""

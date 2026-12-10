@@ -8,11 +8,11 @@ import pytest
 from fakes import FakeEmbedder
 from fastapi.testclient import TestClient
 
-from app.clients.vector_store import ChunkVectorStore
 from app.config import Settings
+from app.domain.guideline import GuidelineStatus
+from app.infrastructure.vector_store import ChunkVectorStore
 from app.main import create_app
 from app.runtime import Runtime
-from app.schemas.guideline import GuidelineStatus
 
 PROTOCOL_PATH = "/api/protocols/validate"
 

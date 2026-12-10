@@ -8,8 +8,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from app.schemas.guideline import Guideline, GuidelineStatus
-from app.services.guidelines import META_FILENAME, GuidelineService
+from app.application.guidelines import META_FILENAME, GuidelineService
+from app.domain.guideline import Guideline, GuidelineStatus
 
 ChunkStream = Callable[..., AsyncIterator[bytes]]
 

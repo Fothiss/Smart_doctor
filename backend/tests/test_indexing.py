@@ -9,12 +9,8 @@ from uuid import uuid4
 import pytest
 from fakes import TOKENS_PER_TEXT, FakeEmbedder
 
-from app.clients.embeddings import EmbeddingAuthError, EmbeddingError, EmbeddingResult
-from app.clients.vector_store import ChunkVectorStore, VectorStoreError
-from app.schemas.guideline import GuidelineStatus
-from app.services.chunking import ChunkingParams
-from app.services.guidelines import GuidelineService
-from app.services.indexing import (
+from app.application.guidelines import GuidelineService
+from app.application.indexing import (
     INTERRUPTED_MESSAGE,
     STALE_MODEL_MESSAGE,
     GuidelineIndexer,
@@ -22,6 +18,11 @@ from app.services.indexing import (
     reconcile_interrupted,
     reconcile_stale_model,
 )
+from app.domain.chunking import ChunkingParams
+from app.domain.guideline import GuidelineStatus
+from app.infrastructure.embeddings import EmbeddingAuthError, EmbeddingError, EmbeddingResult
+from app.infrastructure.pdf_text import PdfplumberReader
+from app.infrastructure.vector_store import ChunkVectorStore, VectorStoreError
 
 ChunkStream = Callable[..., AsyncIterator[bytes]]
 
@@ -34,8 +35,16 @@ def _indexer(
     embedder: object,
 ) -> GuidelineIndexer:
     """Индексатор с хранилищем из фикстуры."""
+
+    async def store_factory() -> ChunkVectorStore:
+        return store
+
     return GuidelineIndexer(
-        store_factory=lambda: store, embedder=embedder, params=PARAMS, batch_size=2
+        store_factory=store_factory,
+        embedder=embedder,
+        pdf_reader=PdfplumberReader(),
+        params=PARAMS,
+        batch_size=2,
     )
 
 
@@ -149,7 +158,7 @@ async def test_tokens_are_logged_after_successful_run(
     guideline = await _upload(service, mini_pdf, stream)
     indexer = _indexer(service, memory_store, fake_embedder)
 
-    with caplog.at_level(logging.INFO, logger="app.services.indexing"):
+    with caplog.at_level(logging.INFO, logger="app.application.indexing"):
         result = await indexer.index(service, guideline.guideline_id)
 
     assert result.status is GuidelineStatus.READY
@@ -182,7 +191,7 @@ async def test_tokens_of_failed_run_are_still_logged(
     embedder = FailingEmbedder()
     indexer = _indexer(service, memory_store, embedder)
 
-    with caplog.at_level(logging.INFO, logger="app.services.indexing"):
+    with caplog.at_level(logging.INFO, logger="app.application.indexing"):
         result = await indexer.index(service, guideline.guideline_id)
 
     assert result.status is GuidelineStatus.FAILED
@@ -199,11 +208,15 @@ async def test_store_failure_fails_with_reason(
     """Сбой векторного хранилища не оставляет статус `ready`."""
     guideline = await _upload(service, mini_pdf, stream)
 
-    def broken_store() -> ChunkVectorStore:
+    async def broken_store() -> ChunkVectorStore:
         raise VectorStoreError("vector store is unavailable: connection refused")
 
     indexer = GuidelineIndexer(
-        store_factory=broken_store, embedder=fake_embedder, params=PARAMS, batch_size=2
+        store_factory=broken_store,
+        embedder=fake_embedder,
+        pdf_reader=PdfplumberReader(),
+        params=PARAMS,
+        batch_size=2,
     )
 
     result = await indexer.index(service, guideline.guideline_id)
@@ -245,10 +258,13 @@ async def test_second_run_is_rejected_while_first_is_running(
     guideline = await _upload(service, mini_pdf, stream)
     started = asyncio.Event()
 
+    release = asyncio.Event()
+
     class SlowEmbedder(FakeEmbedder):
-        def encode_documents(self, texts: list[str]) -> EmbeddingResult:
+        async def encode_documents(self, texts: list[str]) -> EmbeddingResult:
             started.set()
-            return super().encode_documents(texts)
+            await release.wait()
+            return await super().encode_documents(texts)
 
     indexer = _indexer(service, memory_store, SlowEmbedder())
     first = asyncio.create_task(indexer.index(service, guideline.guideline_id))
@@ -257,6 +273,7 @@ async def test_second_run_is_rejected_while_first_is_running(
     with pytest.raises(IndexingInProgressError):
         await indexer.index(service, guideline.guideline_id)
 
+    release.set()
     await first
 
 

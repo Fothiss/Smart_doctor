@@ -20,6 +20,17 @@ services:
     networks:
       - smart_doctor
 
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: smart_doctor_qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - smart_doctor
+
   backend:
     build:
       context: ./backend
@@ -31,6 +42,8 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smart_doctor}:${POSTGRES_PASSWORD:-smart_doctor}@db:5432/${POSTGRES_DB:-smart_doctor}
+      HOST: 0.0.0.0
+      QDRANT_MODE: server
       QDRANT_URL: http://qdrant:6333
       STORAGE_DIR: /app/storage
     volumes:
@@ -41,6 +54,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      qdrant:
+        condition: service_started
     networks:
       - smart_doctor
 
@@ -60,6 +75,7 @@ services:
 volumes:
   postgres_data:
   pdf_storage:
+  qdrant_data:
 
 networks:
   smart_doctor:

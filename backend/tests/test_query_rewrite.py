@@ -5,9 +5,9 @@ from dataclasses import dataclass
 import pytest
 from fakes import FakeLLM
 
-from app.clients.llm import LLMError
-from app.services.prompts.rewrite import SearchQuery
-from app.services.query_rewrite import QueryRewriter
+from app.application.prompts.rewrite import SearchQuery
+from app.application.query_rewrite import QueryRewriter
+from app.infrastructure.llm import LLMError
 
 LONG_QUESTION = "до какого давления снижать пациенту 60 лет с диабетом?"
 
@@ -23,9 +23,7 @@ class Message:
 def _thesis(
     expression: str, constraints: list[str] | None = None, followup: bool = True
 ) -> SearchQuery:
-    return SearchQuery(
-        expression=expression, constraints=constraints or [], is_followup=followup
-    )
+    return SearchQuery(expression=expression, constraints=constraints or [], is_followup=followup)
 
 
 async def test_valid_thesis_is_accepted() -> None:

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from app.services.pdf_text import (
-    MIN_PAGE_CHARS,
+from app.domain.pdf import MIN_PAGE_CHARS
+from app.infrastructure.pdf_text import (
     MissingTextLayerError,
     PdfTextError,
     ensure_text_layer,

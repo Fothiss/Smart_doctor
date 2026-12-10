@@ -8,16 +8,16 @@ import pytest
 from fakes import FakeEmbedder, FakeLLM
 from fastapi.testclient import TestClient
 
-from app.clients.embeddings import EmbeddingError
-from app.clients.llm import LLMError
-from app.clients.vector_store import ChunkVectorStore, ScoredChunk, VectorStoreError
+from app.application.prompts.rewrite import SearchQuery
 from app.config import Settings
+from app.domain.chat import LlmAnswer, LlmCitation
+from app.domain.chunk import Chunk, ChunkRect
+from app.domain.guideline import Guideline, GuidelineStatus
+from app.infrastructure.embeddings import EmbeddingError
+from app.infrastructure.llm import LLMError
+from app.infrastructure.vector_store import ChunkVectorStore, ScoredChunk, VectorStoreError
 from app.main import create_app
 from app.runtime import Runtime
-from app.schemas.chunk import Chunk, ChunkRect
-from app.schemas.guideline import Guideline, GuidelineStatus
-from app.services.prompts.chat import LlmAnswer, LlmCitation
-from app.services.prompts.rewrite import SearchQuery
 
 ASK_PATH = "/api/chat/ask"
 CHUNK_TEXT = "Целевой уровень АД — ниже 140/90 мм рт. ст. При хорошей переносимости — 130/80."
@@ -60,10 +60,10 @@ def _chunk(guideline_id: UUID) -> Chunk:
 class _RaisingStore:
     """Хранилище, которое не может искать: проверка ответа `503`."""
 
-    def search(self, vector: object, guideline_ids: object, limit: int) -> list[ScoredChunk]:
+    async def search(self, vector: object, guideline_ids: object, limit: int) -> list[ScoredChunk]:
         raise VectorStoreError("vector store is unavailable")
 
-    def close(self) -> None:
+    async def close(self) -> None:
         """Закрывать нечего: подмена живёт в памяти теста."""
         return None
 
@@ -103,13 +103,13 @@ def client_factory(settings: Settings, fake_embedder: FakeEmbedder):
     return build
 
 
-def test_answered_response_has_citations(
+async def test_answered_response_has_citations(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     """Подтверждённая ссылка приходит с адресом фрагмента."""
     guideline = _manifest(settings)
     chunk = _chunk(guideline.guideline_id)
-    memory_store.upsert([chunk], [[0.1] * 8])
+    await memory_store.upsert([chunk], [[0.1] * 8])
     llm = FakeLLM(_thesis(), _answer())
 
     with client_factory(llm, memory_store) as client:
@@ -140,7 +140,7 @@ def _has_key(payload: object, key: str) -> bool:
     return False
 
 
-def test_empty_question_is_bad_request(
+async def test_empty_question_is_bad_request(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     guideline = _manifest(settings)
@@ -154,14 +154,16 @@ def test_empty_question_is_bad_request(
     assert "question is required" in response.json()["detail"]
 
 
-def test_no_guidelines_is_bad_request(client_factory, memory_store: ChunkVectorStore) -> None:
+async def test_no_guidelines_is_bad_request(client_factory, memory_store: ChunkVectorStore) -> None:
     with client_factory(FakeLLM(), memory_store) as client:
         response = client.post(ASK_PATH, json={"guideline_ids": [], "question": QUESTION})
 
     assert response.status_code == 400
 
 
-def test_unknown_guideline_is_not_found(client_factory, memory_store: ChunkVectorStore) -> None:
+async def test_unknown_guideline_is_not_found(
+    client_factory, memory_store: ChunkVectorStore
+) -> None:
     with client_factory(FakeLLM(), memory_store) as client:
         response = client.post(
             ASK_PATH, json={"guideline_ids": [str(uuid4())], "question": QUESTION}
@@ -171,7 +173,7 @@ def test_unknown_guideline_is_not_found(client_factory, memory_store: ChunkVecto
     assert "not found" in response.json()["detail"]
 
 
-def test_not_ready_guideline_is_conflict(
+async def test_not_ready_guideline_is_conflict(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     # `processing` на старте приложения снимается как прерванная индексация, поэтому
@@ -187,11 +189,11 @@ def test_not_ready_guideline_is_conflict(
     assert "uploaded" in response.json()["detail"]
 
 
-def test_llm_failure_is_bad_gateway(
+async def test_llm_failure_is_bad_gateway(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     guideline = _manifest(settings)
-    memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
+    await memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
     llm = FakeLLM(LLMError("GigaChat request failed"))
 
     with client_factory(llm, memory_store) as client:
@@ -203,7 +205,7 @@ def test_llm_failure_is_bad_gateway(
     assert "GigaChat" in response.json()["detail"]
 
 
-def test_vector_store_failure_is_service_unavailable(
+async def test_vector_store_failure_is_service_unavailable(
     client_factory, settings: Settings
 ) -> None:
     guideline = _manifest(settings)
@@ -221,16 +223,16 @@ def test_vector_store_failure_is_service_unavailable(
 class _RaisingEmbedder(FakeEmbedder):
     """Эмбеддер, который не может посчитать вектор запроса: проверка ответа `502`."""
 
-    def encode_query(self, text: str) -> list[float]:
+    async def encode_query(self, text: str) -> list[float]:
         raise EmbeddingError("CLOUD_API_KEY is not set")
 
 
-def test_embedding_failure_is_bad_gateway(
+async def test_embedding_failure_is_bad_gateway(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     """Отказ сервиса эмбеддингов отличается от отказа модели и от сбоя хранилища."""
     guideline = _manifest(settings)
-    memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
+    await memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
     llm = FakeLLM(_thesis())
 
     with client_factory(llm, memory_store, _RaisingEmbedder()) as client:
@@ -243,12 +245,12 @@ def test_embedding_failure_is_bad_gateway(
     assert "CLOUD_API_KEY" in response.json()["detail"]
 
 
-def test_not_found_status_keeps_search_context(
+async def test_not_found_status_keeps_search_context(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     """Отказ по существу вопроса сообщает, где искали."""
     guideline = _manifest(settings)
-    memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
+    await memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
     llm = FakeLLM(_thesis(), LlmAnswer(answer="Что-то", citations=[]))
 
     with client_factory(llm, memory_store) as client:
@@ -265,13 +267,13 @@ def test_not_found_status_keeps_search_context(
     assert body["searched_guidelines"][0]["guideline_id"] == str(guideline.guideline_id)
 
 
-def test_history_is_accepted_and_ignored_by_answer(
+async def test_history_is_accepted_and_ignored_by_answer(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
     """Лента принимается в запросе, но ответ строится по текущему вопросу."""
     guideline = _manifest(settings)
     chunk = _chunk(guideline.guideline_id)
-    memory_store.upsert([chunk], [[0.1] * 8])
+    await memory_store.upsert([chunk], [[0.1] * 8])
     llm = FakeLLM(_thesis(), _answer())
 
     with client_factory(llm, memory_store) as client:

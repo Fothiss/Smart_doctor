@@ -9,8 +9,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.schemas.guideline import Guideline, GuidelineStatus
-from app.services.guidelines import (
+from app.application.guidelines import (
     DuplicateGuidelineError,
     GuidelineNotFoundError,
     GuidelineService,
@@ -18,6 +17,7 @@ from app.services.guidelines import (
     InvalidGuidelineError,
     safe_filename,
 )
+from app.domain.guideline import Guideline, GuidelineStatus
 
 ChunkStream = Callable[..., AsyncIterator[bytes]]
 
@@ -126,9 +126,7 @@ async def test_create_strips_directory_from_filename(
     stream: ChunkStream,
     pdf_bytes: bytes,
 ) -> None:
-    guideline = await service.create(
-        stream(pdf_bytes), r"..\..\etc\passwd.pdf", icd_codes=["I10"]
-    )
+    guideline = await service.create(stream(pdf_bytes), r"..\..\etc\passwd.pdf", icd_codes=["I10"])
 
     assert guideline.filename == "passwd.pdf"
 

@@ -2,15 +2,15 @@
 
 from uuid import uuid4
 
-from app.schemas.chunk import Chunk, ChunkRect
-from app.services.citations import (
+from app.domain.chat import ContextFragment, LlmAnswer, LlmCitation
+from app.domain.chunk import Chunk, ChunkRect
+from app.domain.citations import (
     MIN_QUOTE_CHARS,
     citation_supported,
     drop_unsupported_markers,
     normalize_for_match,
     resolve_citations,
 )
-from app.services.prompts.chat import ContextFragment, LlmAnswer, LlmCitation
 
 CHUNK_TEXT = "Целевой уровень АД — ниже 140/90 мм рт. ст. При хорошей переносимости — 130/80."
 

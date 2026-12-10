@@ -31,6 +31,7 @@ COMPOSE_ONLY_VARS = {
     "POSTGRES_PORT",
     "BACKEND_PORT",
     "FRONTEND_PORT",
+    "QDRANT_PORT",
 }
 """Переменные корневого ``.env``: их читает Docker Compose, а не backend."""
 
@@ -77,9 +78,7 @@ def test_every_field_declares_env_alias() -> None:
 def test_env_aliases_are_unique_and_upper_snake() -> None:
     """Алиасы — уникальные имена переменных в верхнем регистре внутри домена."""
     for model in SETTINGS_DOMAINS:
-        aliases = [
-            field.validation_alias for field in model.model_fields.values()
-        ]
+        aliases = [field.validation_alias for field in model.model_fields.values()]
         assert len(set(aliases)) == len(aliases), f"дубли переменных внутри {model.__name__}"
         not_upper = [alias for alias in aliases if alias != str(alias).upper()]
         assert not_upper == [], f"алиасы не в верхнем регистре: {not_upper}"
@@ -165,9 +164,7 @@ def test_storage_dir_is_anchored_to_backend_dir(monkeypatch: pytest.MonkeyPatch)
     assert settings.guidelines_dir == BACKEND_DIR / "probe-storage" / "guidelines"
 
 
-def test_storage_dir_absolute_path_is_kept(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_storage_dir_absolute_path_is_kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("STORAGE_DIR", str(tmp_path))
 
     assert BackendSettings(_env_file=None).storage_dir == tmp_path
@@ -301,7 +298,7 @@ def test_chunk_sizes_must_be_consistent() -> None:
 
 def test_embedding_defaults_target_cloudru_model() -> None:
     """Эмбеддинги по умолчанию — cloud.ru Giga-Embeddings-instruct-3B размерности 2048."""
-    settings = EmbeddingSettings()
+    settings = EmbeddingSettings(_env_file=None)
 
     assert settings.model_id == "ai-sage/Giga-Embeddings-instruct-3B"
     assert settings.dimension == 2048
