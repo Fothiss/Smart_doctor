@@ -16,9 +16,11 @@ from app.services.chunking import ChunkingParams
 from app.services.guidelines import GuidelineService
 from app.services.indexing import (
     INTERRUPTED_MESSAGE,
+    STALE_MODEL_MESSAGE,
     GuidelineIndexer,
     IndexingInProgressError,
     reconcile_interrupted,
+    reconcile_stale_model,
 )
 
 ChunkStream = Callable[..., AsyncIterator[bytes]]
@@ -309,6 +311,40 @@ async def test_reconcile_leaves_other_statuses_alone(
     assert interrupted == []
     assert service.get(uploaded.guideline_id).status is GuidelineStatus.UPLOADED
     assert service.get(ready.guideline_id).status is GuidelineStatus.READY
+
+
+async def test_ready_guideline_with_another_model_is_reconciled(
+    service: GuidelineService,
+    mini_pdf: Path,
+    stream: ChunkStream,
+) -> None:
+    """`ready` с векторами другой модели снимается: после смены модели их больше нет."""
+    guideline = await _upload(service, mini_pdf, stream)
+    service.save(
+        guideline.model_copy(update={"status": GuidelineStatus.READY, "embedding_model": "old"})
+    )
+
+    stale = reconcile_stale_model(service, "new")
+
+    assert stale == [guideline.guideline_id]
+    stored = service.get(guideline.guideline_id)
+    assert stored.status is GuidelineStatus.FAILED
+    assert stored.error == STALE_MODEL_MESSAGE
+
+
+async def test_ready_guideline_with_current_model_is_left_alone(
+    service: GuidelineService,
+    mini_pdf: Path,
+    stream: ChunkStream,
+) -> None:
+    """Клинрек, посчитанный текущей моделью, остаётся готовым."""
+    guideline = await _upload(service, mini_pdf, stream)
+    service.save(
+        guideline.model_copy(update={"status": GuidelineStatus.READY, "embedding_model": "new"})
+    )
+
+    assert reconcile_stale_model(service, "new") == []
+    assert service.get(guideline.guideline_id).status is GuidelineStatus.READY
 
 
 async def test_unknown_guideline_is_not_indexed(

@@ -1,9 +1,9 @@
 """Сборка долгоживущих зависимостей приложения.
 
 Клиент векторного хранилища и клиент эмбеддингов дорогие и держат состояние: локальный
-Qdrant — эксклюзивную блокировку каталога, клиент GigaChat — соединения и access token.
+Qdrant — эксклюзивную блокировку каталога, клиент cloud.ru — соединения и таймауты.
 Поэтому они создаются один раз на процесс и лениво — приложение обязано обслуживать
-загрузку и просмотр клинреков даже тогда, когда ключ GigaChat ещё не настроен.
+загрузку и просмотр клинреков даже тогда, когда ключ провайдера ещё не настроен.
 """
 
 import logging
@@ -15,7 +15,12 @@ from app.clients.vector_store import ChunkVectorStore, VectorStoreError
 from app.config import Settings
 from app.services.chunking import ChunkingParams
 from app.services.guidelines import GuidelineService
-from app.services.indexing import GuidelineIndexer, IndexingInProgressError, reconcile_interrupted
+from app.services.indexing import (
+    GuidelineIndexer,
+    IndexingInProgressError,
+    reconcile_interrupted,
+    reconcile_stale_model,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +47,7 @@ class Runtime:
 
     @property
     def embedder(self) -> Embedder:
-        """Эмбеддер: клиент GigaChat создаётся при первом обращении, а не на старте."""
+        """Эмбеддер: клиент cloud.ru создаётся при первом обращении, а не на старте."""
         if self._embedder is None:
             self._embedder = build_embedder(self.settings.embedding)
         return self._embedder
@@ -90,14 +95,21 @@ class Runtime:
         return self._indexer
 
     def start(self) -> None:
-        """Снять зависшие индексации после перезапуска процесса.
+        """Снять зависшие индексации и клинреки с несовместимыми векторами.
 
         Векторное хранилище здесь не открывается: оно нужно только индексации, а её
-        недоступность не должна мешать загрузке и просмотру клинреков.
+        недоступность не должна мешать загрузке и просмотру клинреков. Реконсиляция
+        модели идёт до первого открытия хранилища — иначе метаданные успели бы
+        пообещать поиск по векторам, которые будут удалены.
         """
         interrupted: list[UUID] = reconcile_interrupted(self.guidelines)
         if interrupted:
             logger.info("Marked %d interrupted ingestions as failed", len(interrupted))
+        stale: list[UUID] = reconcile_stale_model(
+            self.guidelines, self.settings.embedding.model_id
+        )
+        if stale:
+            logger.info("Marked %d guidelines with stale embeddings as failed", len(stale))
 
     def is_indexing(self, guideline_id: UUID) -> bool:
         """Идёт ли индексация клинрека.
@@ -131,5 +143,5 @@ class Runtime:
             except VectorStoreError as exc:
                 logger.warning("Failed to close vector store: %s", exc)
             self._store = None
-        # У клиента GigaChat нет метода закрытия: соединения живут столько же, сколько процесс
+        # Внешние клиенты живут столько же, сколько процесс: соединения переиспользуются
         self._llm = None

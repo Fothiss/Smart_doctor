@@ -9,6 +9,7 @@ from app.config import (
     BACKEND_DIR,
     PROJECT_ROOT,
     BackendSettings,
+    BaseEnvSettings,
     ChatSettings,
     DatabaseNotConfiguredError,
     DatabaseSettings,
@@ -104,7 +105,6 @@ def test_shared_env_aliases_only_come_from_gigachat_settings() -> None:
     inherited = set(GigaChatSettings.model_fields)
     repeated = {alias: names for alias, names in by_alias.items() if len(names) > 1}
 
-    assert repeated, "ожидалась хотя бы одна общая переменная: GIGACHAT_TOKEN"
     for alias, names in repeated.items():
         assert shared_fields[alias] <= inherited, (
             f"{alias} объявлена одинаково в {sorted(names)}, но не через GigaChatSettings"
@@ -299,38 +299,41 @@ def test_chunk_sizes_must_be_consistent() -> None:
     assert (settings.chunk_min_chars, settings.chunk_target_chars) == (100, 200)
 
 
-def test_embedding_defaults_target_gigachat_model() -> None:
-    """Модель эмбеддингов по умолчанию — GigaChat EmbeddingsGigaR размерности 2560."""
+def test_embedding_defaults_target_cloudru_model() -> None:
+    """Эмбеддинги по умолчанию — cloud.ru Giga-Embeddings-instruct-3B размерности 2048."""
     settings = EmbeddingSettings()
 
-    assert settings.model_id == "EmbeddingsGigaR"
-    assert settings.dimension == 2560
+    assert settings.model_id == "ai-sage/Giga-Embeddings-instruct-3B"
+    assert settings.dimension == 2048
     assert settings.batch_size == 32
+    assert settings.base_url == "https://foundation-models.api.cloud.ru/v1"
 
 
-def test_embedding_query_template_substitutes_query_once() -> None:
-    """Шаблон запроса подставляет вопрос ровно один раз."""
-    settings = EmbeddingSettings(query_template="Найди абзац. Вопрос: {text}")
+def test_embedding_query_gets_instruct_prefix_once() -> None:
+    """Запрос собирается в формате модели: инструкция плюс вопрос, без повторов."""
+    settings = EmbeddingSettings(query_instruction="Найди абзац")
 
-    assert settings.build_query("жалобы") == "Найди абзац. Вопрос: жалобы"
+    query = settings.build_query("жалобы")
 
-
-def test_embedding_query_template_requires_placeholder() -> None:
-    """Шаблон без `{text}` отвергается: иначе поиск шёл бы по тексту инструкции."""
-    with pytest.raises(ValidationError, match=r"\{text\}"):
-        EmbeddingSettings(query_template="Найди абзац")
+    assert query == "Instruct: Найди абзац\nQuery: жалобы"
+    assert query.count("Instruct:") == 1
 
 
-def test_gigachat_token_is_shared_between_domains(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Чат и эмбеддинги читают один и тот же `GIGACHAT_TOKEN`."""
-    monkeypatch.setenv("GIGACHAT_TOKEN", "shared-key")
+def test_embedding_query_instruction_must_not_be_empty() -> None:
+    """Пустая инструкция отвергается: иначе формат запроса ломается молча."""
+    with pytest.raises(ValidationError, match="must not be empty"):
+        EmbeddingSettings(query_instruction="   ")
 
-    llm = LLMSettings()
+
+def test_embedding_key_is_separate_from_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Эмбеддинги читают свой ключ и не наследуют настройки GigaChat."""
+    monkeypatch.setenv("CLOUD_API_KEY", "cloud-key")
+    monkeypatch.setenv("GIGACHAT_TOKEN", "chat-key")
+
     embedding = EmbeddingSettings()
 
-    assert llm.gigachat_token is not None
-    assert embedding.gigachat_token is not None
-    assert llm.gigachat_token.get_secret_value() == "shared-key"
-    assert embedding.gigachat_token.get_secret_value() == "shared-key"
-    assert isinstance(llm, GigaChatSettings)
-    assert isinstance(embedding, GigaChatSettings)
+    assert embedding.api_key is not None
+    assert embedding.api_key.get_secret_value() == "cloud-key"
+    assert "cloud-key" not in repr(embedding)
+    assert isinstance(embedding, BaseEnvSettings)
+    assert not isinstance(embedding, GigaChatSettings)

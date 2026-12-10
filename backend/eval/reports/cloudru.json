@@ -1,0 +1,894 @@
+{
+  "version": "cloudru",
+  "created_at": "2026-12-09T16:33:54.417212+00:00",
+  "guideline_id": "b61b9483-d324-4048-a365-500e6fc04869",
+  "prompt_file": "rewrite_a.md",
+  "prompt_sha1": "96e203bc2a2a2eb18949d8eb85ff38bdb553509d",
+  "llm_model": "GigaChat-2",
+  "embedding_model": "ai-sage/Giga-Embeddings-instruct-3B",
+  "top_k": 8,
+  "search_limit": 24,
+  "recall_ks": [
+    1,
+    3,
+    8,
+    16,
+    24
+  ],
+  "max_context_chars": 12000,
+  "no_history": false,
+  "totals": {
+    "cases": 20,
+    "scored": 16,
+    "passed": 14,
+    "l1": 15,
+    "l2": 15,
+    "outside": 4,
+    "mrr": 0.8646,
+    "recall": {
+      "@1": 0.5312,
+      "@3": 0.7188,
+      "@8": 0.875,
+      "@16": 0.9062,
+      "@24": 0.9062
+    },
+    "rewrite_ms_avg": 577,
+    "search_ms_avg": 149
+  },
+  "cases": [
+    {
+      "id": "bp-first-target",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "уровень снижения артериального давления при гипертензии лечение",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "588c388b-0194-51dd-b235-7cc5ee213c55",
+        "b0814989-318b-54ec-8736-d6131303dcf1",
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "5e8f27be-b4fa-5cce-88f7-14e8a86da6e6",
+        "b17ade32-de74-5f7e-9548-893c01d73f95",
+        "5d793456-db35-5ff5-b404-48435d7d0d90",
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c"
+      ],
+      "hits_budget": [
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "588c388b-0194-51dd-b235-7cc5ee213c55",
+        "b0814989-318b-54ec-8736-d6131303dcf1",
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "5e8f27be-b4fa-5cce-88f7-14e8a86da6e6",
+        "b17ade32-de74-5f7e-9548-893c01d73f95",
+        "5d793456-db35-5ff5-b404-48435d7d0d90",
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "2d4a5e31-19c1-5c56-b3e9-794f596a6a6f"
+      ],
+      "expected": [
+        "1c616d24-3848-5616-af5b-74e4b142c60b"
+      ],
+      "ranks": {
+        "1c616d24-3848-5616-af5b-74e4b142c60b": 1
+      },
+      "mrr": 1.0,
+      "best_score": 0.5946,
+      "rewrite_ms": 797,
+      "search_ms": 119
+    },
+    {
+      "id": "bp-elderly-isah",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "снижать систолическое давление пациенту 80 лет изолированная систолическая гипертензия",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "1fd5d0f6-8f64-5de0-8cf2-a1bb392648e5",
+        "f20e4799-25a3-58da-a841-cb18f6c9622a",
+        "447d7003-0867-57d1-ba65-d33d4e537208",
+        "ea2c1f90-3b61-55a8-ae49-66740dac643b",
+        "5d793456-db35-5ff5-b404-48435d7d0d90",
+        "0c8181a5-9949-580f-a389-b31b37c079d2"
+      ],
+      "hits_budget": [
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "1fd5d0f6-8f64-5de0-8cf2-a1bb392648e5",
+        "f20e4799-25a3-58da-a841-cb18f6c9622a",
+        "447d7003-0867-57d1-ba65-d33d4e537208",
+        "ea2c1f90-3b61-55a8-ae49-66740dac643b",
+        "5d793456-db35-5ff5-b404-48435d7d0d90",
+        "0c8181a5-9949-580f-a389-b31b37c079d2",
+        "5e8f27be-b4fa-5cce-88f7-14e8a86da6e6"
+      ],
+      "expected": [
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "447d7003-0867-57d1-ba65-d33d4e537208"
+      ],
+      "ranks": {
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c": 1,
+        "447d7003-0867-57d1-ba65-d33d4e537208": 5
+      },
+      "mrr": 1.0,
+      "best_score": 0.632,
+      "rewrite_ms": 529,
+      "search_ms": 108
+    },
+    {
+      "id": "drug-classes-five",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "5 классов препаратов основа антигипертензивной терапии",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "ef4ebbe7-4ece-5013-8969-bd5ec79edaae",
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c",
+        "cffed2d1-08c4-5504-bf43-8abfa409bc7c",
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86",
+        "5514ec8c-7736-5dc7-806b-1e7992ee4b89",
+        "760c6224-1b03-5331-9593-99e56fa3b4a5",
+        "53b41bd0-4399-5742-b0f3-a47ccd69ee2d"
+      ],
+      "hits_budget": [
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "ef4ebbe7-4ece-5013-8969-bd5ec79edaae",
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c",
+        "cffed2d1-08c4-5504-bf43-8abfa409bc7c",
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86",
+        "5514ec8c-7736-5dc7-806b-1e7992ee4b89",
+        "760c6224-1b03-5331-9593-99e56fa3b4a5",
+        "53b41bd0-4399-5742-b0f3-a47ccd69ee2d",
+        "d086c62b-eaaa-5ff0-841c-47ce39b188cd"
+      ],
+      "expected": [
+        "8158d07d-d520-506b-9254-9ecebc0fe56d"
+      ],
+      "ranks": {
+        "8158d07d-d520-506b-9254-9ecebc0fe56d": 1
+      },
+      "mrr": 1.0,
+      "best_score": 0.5858,
+      "rewrite_ms": 476,
+      "search_ms": 112
+    },
+    {
+      "id": "combination-two-drugs",
+      "kind": "answerable",
+      "l1": false,
+      "l2": true,
+      "passed": false,
+      "reason": "expression lost: двух препаратов",
+      "expression": "достаточна ли монотерапия или требуется комбинированная терапия препаратом",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "ef4ebbe7-4ece-5013-8969-bd5ec79edaae",
+        "4a1d5b93-a580-5ffa-8ecc-150f3b44b013",
+        "dd7dff22-a50c-594f-98cb-a3875651b040",
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86",
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c",
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "05176e35-ce6c-55e0-ae34-523667211f2a",
+        "ebb4d52b-7f98-5749-a9e9-4a2f8f5a4b13"
+      ],
+      "hits_budget": [
+        "ef4ebbe7-4ece-5013-8969-bd5ec79edaae",
+        "4a1d5b93-a580-5ffa-8ecc-150f3b44b013",
+        "dd7dff22-a50c-594f-98cb-a3875651b040",
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86",
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c",
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "05176e35-ce6c-55e0-ae34-523667211f2a",
+        "ebb4d52b-7f98-5749-a9e9-4a2f8f5a4b13",
+        "210fd58d-2be7-5b5b-8216-22c1603dd6ca",
+        "589c66c2-5da2-5c67-bda4-39520418829f",
+        "59831ffe-39b7-51fa-b18d-d61bbed91146"
+      ],
+      "expected": [
+        "ef4ebbe7-4ece-5013-8969-bd5ec79edaae",
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c"
+      ],
+      "ranks": {
+        "ef4ebbe7-4ece-5013-8969-bd5ec79edaae": 1,
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c": 5
+      },
+      "mrr": 1.0,
+      "best_score": 0.4973,
+      "rewrite_ms": 499,
+      "search_ms": 122
+    },
+    {
+      "id": "acei-hyperkalemia",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "назначать иАПФ и БРА при калии 5,5 ммоль/л",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "58564cd4-08e8-5aad-a43e-e62b0b42976c",
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "ac8ff922-caf0-548b-b951-0e598184fd41",
+        "008e420c-c14c-5fa9-af79-1766c075d6b8",
+        "26af5b5b-a1e9-57f2-8631-538faf87d025",
+        "5e8f27be-b4fa-5cce-88f7-14e8a86da6e6"
+      ],
+      "hits_budget": [
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "58564cd4-08e8-5aad-a43e-e62b0b42976c",
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "ac8ff922-caf0-548b-b951-0e598184fd41",
+        "008e420c-c14c-5fa9-af79-1766c075d6b8",
+        "26af5b5b-a1e9-57f2-8631-538faf87d025",
+        "5e8f27be-b4fa-5cce-88f7-14e8a86da6e6",
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030",
+        "29986549-8d2e-5bff-875a-d0e3e6506216"
+      ],
+      "expected": [
+        "58564cd4-08e8-5aad-a43e-e62b0b42976c"
+      ],
+      "ranks": {
+        "58564cd4-08e8-5aad-a43e-e62b0b42976c": 3
+      },
+      "mrr": 0.3333,
+      "best_score": 0.5151,
+      "rewrite_ms": 531,
+      "search_ms": 120
+    },
+    {
+      "id": "ckd-start-level",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "уровень давления начало лечения ХБП",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "4763644e-d8df-53e0-af6e-eb2ac86147d7",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "fbf53bd3-fd2e-5ab0-8474-8c4297b6a7fc",
+        "c4e7fd06-3784-5faf-8c78-db4a508ecca8"
+      ],
+      "hits_budget": [
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "4763644e-d8df-53e0-af6e-eb2ac86147d7",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "fbf53bd3-fd2e-5ab0-8474-8c4297b6a7fc",
+        "c4e7fd06-3784-5faf-8c78-db4a508ecca8",
+        "388c9321-0f8f-5073-a2d5-0c703c56a812"
+      ],
+      "expected": [
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657"
+      ],
+      "ranks": {
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657": 1
+      },
+      "mrr": 1.0,
+      "best_score": 0.6786,
+      "rewrite_ms": 506,
+      "search_ms": 154
+    },
+    {
+      "id": "resistant-definition",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "когда артериальную гипертензию считают резистентной к лечению",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "9ebd99cb-1dc6-584a-8e64-7ce21de05ea5",
+        "2d904a84-286a-5356-8bca-b3a2f4861bd9",
+        "48293504-b850-57f7-8828-befb25b37b7f",
+        "8638803a-afb1-5b61-8f49-1382a9070d17",
+        "4ce132b1-41fb-5403-af27-a6083cd7fdd3",
+        "2d9dc173-ab74-5342-a37c-02f91a8e8dca",
+        "7c91eaaa-8fcf-50aa-a1e6-46bd249ebcc3",
+        "3796fa0e-7b98-5a5c-8fd1-09433f5109cd"
+      ],
+      "hits_budget": [
+        "9ebd99cb-1dc6-584a-8e64-7ce21de05ea5",
+        "2d904a84-286a-5356-8bca-b3a2f4861bd9",
+        "48293504-b850-57f7-8828-befb25b37b7f",
+        "8638803a-afb1-5b61-8f49-1382a9070d17",
+        "4ce132b1-41fb-5403-af27-a6083cd7fdd3",
+        "2d9dc173-ab74-5342-a37c-02f91a8e8dca",
+        "7c91eaaa-8fcf-50aa-a1e6-46bd249ebcc3",
+        "3796fa0e-7b98-5a5c-8fd1-09433f5109cd",
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86"
+      ],
+      "expected": [
+        "9ebd99cb-1dc6-584a-8e64-7ce21de05ea5",
+        "48293504-b850-57f7-8828-befb25b37b7f"
+      ],
+      "ranks": {
+        "9ebd99cb-1dc6-584a-8e64-7ce21de05ea5": 1,
+        "48293504-b850-57f7-8828-befb25b37b7f": 3
+      },
+      "mrr": 1.0,
+      "best_score": 0.6438,
+      "rewrite_ms": 503,
+      "search_ms": 121
+    },
+    {
+      "id": "crisis-rate",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "снижение давления при гипертоническом кризе за 2 часа",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435",
+        "eaf6ce65-6a5c-5755-8310-1472fb3ac04d",
+        "b17ade32-de74-5f7e-9548-893c01d73f95",
+        "9c64fd34-5c93-584f-bff2-400ce9531881",
+        "a929a417-f0fb-5918-b24a-5c1920a086ea",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "dc515ea3-b804-524e-be21-fbb902fb9186",
+        "9f4e0d04-81aa-542f-9938-0f01b5df8abd"
+      ],
+      "hits_budget": [
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435",
+        "eaf6ce65-6a5c-5755-8310-1472fb3ac04d",
+        "b17ade32-de74-5f7e-9548-893c01d73f95",
+        "9c64fd34-5c93-584f-bff2-400ce9531881",
+        "a929a417-f0fb-5918-b24a-5c1920a086ea",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "dc515ea3-b804-524e-be21-fbb902fb9186",
+        "9f4e0d04-81aa-542f-9938-0f01b5df8abd",
+        "aacb84c1-5b8c-58d2-9ec3-c3dcaadcabb1"
+      ],
+      "expected": [
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435",
+        "a929a417-f0fb-5918-b24a-5c1920a086ea"
+      ],
+      "ranks": {
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435": 1,
+        "a929a417-f0fb-5918-b24a-5c1920a086ea": 5
+      },
+      "mrr": 1.0,
+      "best_score": 0.6088,
+      "rewrite_ms": 559,
+      "search_ms": 217
+    },
+    {
+      "id": "fu-elderly-tolerance",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "плохо переносит снижение давления изолированная систолическая гипертензия 80 лет",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "f20e4799-25a3-58da-a841-cb18f6c9622a",
+        "1fd5d0f6-8f64-5de0-8cf2-a1bb392648e5",
+        "e3e3384f-78f3-531c-bb02-91e8c46cbc04",
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "bff2576a-da8a-5334-8947-c282b7084578",
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "0c8181a5-9949-580f-a389-b31b37c079d2"
+      ],
+      "hits_budget": [
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "f20e4799-25a3-58da-a841-cb18f6c9622a",
+        "1fd5d0f6-8f64-5de0-8cf2-a1bb392648e5",
+        "e3e3384f-78f3-531c-bb02-91e8c46cbc04",
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "bff2576a-da8a-5334-8947-c282b7084578",
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "0c8181a5-9949-580f-a389-b31b37c079d2",
+        "447d7003-0867-57d1-ba65-d33d4e537208",
+        "b0814989-318b-54ec-8736-d6131303dcf1"
+      ],
+      "expected": [
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c",
+        "c7885fe1-3eba-581e-9aa8-6c894bd293f9"
+      ],
+      "ranks": {
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c": 1,
+        "c7885fe1-3eba-581e-9aa8-6c894bd293f9": null
+      },
+      "mrr": 1.0,
+      "best_score": 0.5159,
+      "rewrite_ms": 701,
+      "search_ms": 220
+    },
+    {
+      "id": "fu-ckd-diabetes",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "с какого уровня давления начинать лечение при ХБП? а если у него ещё и сахарный диабет?",
+      "rewritten": false,
+      "constraints_lost": 1,
+      "hits_raw": [
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "389e1e73-188b-5783-9832-08f36ab2a38f",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "4763644e-d8df-53e0-af6e-eb2ac86147d7",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "388c9321-0f8f-5073-a2d5-0c703c56a812"
+      ],
+      "hits_budget": [
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "389e1e73-188b-5783-9832-08f36ab2a38f",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "4763644e-d8df-53e0-af6e-eb2ac86147d7",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "75f740ef-9014-5f35-acbe-895c24cd6df1",
+        "fbf53bd3-fd2e-5ab0-8474-8c4297b6a7fc"
+      ],
+      "expected": [
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "389e1e73-188b-5783-9832-08f36ab2a38f"
+      ],
+      "ranks": {
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657": 1,
+        "389e1e73-188b-5783-9832-08f36ab2a38f": 2
+      },
+      "mrr": 1.0,
+      "best_score": 0.7013,
+      "rewrite_ms": 620,
+      "search_ms": 112
+    },
+    {
+      "id": "fu-ckd-diuretic",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "диуретик при СКФ 25 стадия ХБП",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "2ca50483-f873-55fb-8205-9aed1970fc22",
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030",
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "5153376d-7ee7-5464-ba89-59499c3c48c8"
+      ],
+      "hits_budget": [
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "2ca50483-f873-55fb-8205-9aed1970fc22",
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030",
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "5153376d-7ee7-5464-ba89-59499c3c48c8",
+        "ac8ff922-caf0-548b-b951-0e598184fd41"
+      ],
+      "expected": [
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "5153376d-7ee7-5464-ba89-59499c3c48c8"
+      ],
+      "ranks": {
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89": 2,
+        "5153376d-7ee7-5464-ba89-59499c3c48c8": 8
+      },
+      "mrr": 0.5,
+      "best_score": 0.5873,
+      "rewrite_ms": 535,
+      "search_ms": 137
+    },
+    {
+      "id": "fu-pregnancy-tolerance",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "какой целевой уровень диастолического давления у беременной с гипертензией? а если давление снизится слишком сильно?",
+      "rewritten": false,
+      "constraints_lost": 1,
+      "hits_raw": [
+        "588c388b-0194-51dd-b235-7cc5ee213c55",
+        "5ab61690-7ed5-5211-b975-6c620e323438",
+        "9cd13b6a-6f12-5be8-9faf-bb1af7ef32a4",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "fdfb94d9-d6d8-5f10-be9a-5349cc79d6b0",
+        "b0814989-318b-54ec-8736-d6131303dcf1",
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657"
+      ],
+      "hits_budget": [
+        "588c388b-0194-51dd-b235-7cc5ee213c55",
+        "5ab61690-7ed5-5211-b975-6c620e323438",
+        "9cd13b6a-6f12-5be8-9faf-bb1af7ef32a4",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "1c616d24-3848-5616-af5b-74e4b142c60b",
+        "fdfb94d9-d6d8-5f10-be9a-5349cc79d6b0",
+        "b0814989-318b-54ec-8736-d6131303dcf1",
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435"
+      ],
+      "expected": [
+        "588c388b-0194-51dd-b235-7cc5ee213c55"
+      ],
+      "ranks": {
+        "588c388b-0194-51dd-b235-7cc5ee213c55": 1
+      },
+      "mrr": 1.0,
+      "best_score": 0.6972,
+      "rewrite_ms": 582,
+      "search_ms": 131
+    },
+    {
+      "id": "fu-acei-ckd",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "иАПФ калий 5,6 ХБП",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "ac8ff922-caf0-548b-b951-0e598184fd41",
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89"
+      ],
+      "hits_budget": [
+        "388c9321-0f8f-5073-a2d5-0c703c56a812",
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "2e23fb05-78c2-5e81-b704-215b07959fdf",
+        "ac8ff922-caf0-548b-b951-0e598184fd41",
+        "63b68f83-443c-5ea6-b9f6-d8bc80fed657",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "4763644e-d8df-53e0-af6e-eb2ac86147d7"
+      ],
+      "expected": [
+        "58564cd4-08e8-5aad-a43e-e62b0b42976c",
+        "388c9321-0f8f-5073-a2d5-0c703c56a812"
+      ],
+      "ranks": {
+        "58564cd4-08e8-5aad-a43e-e62b0b42976c": 14,
+        "388c9321-0f8f-5073-a2d5-0c703c56a812": 1
+      },
+      "mrr": 1.0,
+      "best_score": 0.5492,
+      "rewrite_ms": 658,
+      "search_ms": 145
+    },
+    {
+      "id": "fu-resistance-step4",
+      "kind": "answerable",
+      "l1": true,
+      "l2": false,
+      "passed": false,
+      "reason": "expected chunk not found",
+      "expression": "пациент получает три препарата, включая диуретик, а давление не снижается а что добавить четвёртым?",
+      "rewritten": false,
+      "constraints_lost": 3,
+      "hits_raw": [
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86",
+        "05176e35-ce6c-55e0-ae34-523667211f2a",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "c102a35b-1428-5662-b2df-49c1ee222df9",
+        "2ca50483-f873-55fb-8205-9aed1970fc22",
+        "5153376d-7ee7-5464-ba89-59499c3c48c8",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51"
+      ],
+      "hits_budget": [
+        "4075a3fa-c343-5f2e-8cad-8d52f4790a86",
+        "05176e35-ce6c-55e0-ae34-523667211f2a",
+        "2a7fc5d4-41c2-566d-b3f4-ed93d8552b89",
+        "c102a35b-1428-5662-b2df-49c1ee222df9",
+        "2ca50483-f873-55fb-8205-9aed1970fc22",
+        "5153376d-7ee7-5464-ba89-59499c3c48c8",
+        "9420d0df-73b4-51e0-b5b6-e99b27a066f4",
+        "b901d7b6-01d9-5f67-a42d-6aefc836ea51",
+        "c2c43ed0-7c17-5dbc-9af4-92de45a48424"
+      ],
+      "expected": [
+        "9ebd99cb-1dc6-584a-8e64-7ce21de05ea5",
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030"
+      ],
+      "ranks": {
+        "9ebd99cb-1dc6-584a-8e64-7ce21de05ea5": null,
+        "4e90cb95-7866-5cd0-8bcd-1f09592d6030": null
+      },
+      "mrr": 0.0,
+      "best_score": 0.5986,
+      "rewrite_ms": 617,
+      "search_ms": 194
+    },
+    {
+      "id": "fu-postpartum",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "на какой срок продолжать антигипертензивную терапию после родов? а какие препараты разрешены при кормлении?",
+      "rewritten": false,
+      "constraints_lost": 1,
+      "hits_raw": [
+        "d086c62b-eaaa-5ff0-841c-47ce39b188cd",
+        "ff0f4388-12c3-5c63-ab32-b770481674c1",
+        "d4f5c607-80a2-5756-9fb5-b1402db27f7e",
+        "5ab61690-7ed5-5211-b975-6c620e323438",
+        "588c388b-0194-51dd-b235-7cc5ee213c55",
+        "89c070e6-9558-5aee-ad48-fe0fdd73f2c2",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "9cd13b6a-6f12-5be8-9faf-bb1af7ef32a4"
+      ],
+      "hits_budget": [
+        "d086c62b-eaaa-5ff0-841c-47ce39b188cd",
+        "ff0f4388-12c3-5c63-ab32-b770481674c1",
+        "d4f5c607-80a2-5756-9fb5-b1402db27f7e",
+        "5ab61690-7ed5-5211-b975-6c620e323438",
+        "588c388b-0194-51dd-b235-7cc5ee213c55",
+        "89c070e6-9558-5aee-ad48-fe0fdd73f2c2",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "9cd13b6a-6f12-5be8-9faf-bb1af7ef32a4",
+        "dc515ea3-b804-524e-be21-fbb902fb9186"
+      ],
+      "expected": [
+        "d086c62b-eaaa-5ff0-841c-47ce39b188cd",
+        "ff0f4388-12c3-5c63-ab32-b770481674c1"
+      ],
+      "ranks": {
+        "d086c62b-eaaa-5ff0-841c-47ce39b188cd": 1,
+        "ff0f4388-12c3-5c63-ab32-b770481674c1": 2
+      },
+      "mrr": 1.0,
+      "best_score": 0.614,
+      "rewrite_ms": 524,
+      "search_ms": 146
+    },
+    {
+      "id": "fu-crisis-speed",
+      "kind": "answerable",
+      "l1": true,
+      "l2": true,
+      "passed": true,
+      "reason": "ok",
+      "expression": "пациент поступил с гипертоническим кризом, как снижать давление? а насколько быстро за первые два часа?",
+      "rewritten": false,
+      "constraints_lost": 1,
+      "hits_raw": [
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435",
+        "eaf6ce65-6a5c-5755-8310-1472fb3ac04d",
+        "9c64fd34-5c93-584f-bff2-400ce9531881",
+        "b17ade32-de74-5f7e-9548-893c01d73f95",
+        "a929a417-f0fb-5918-b24a-5c1920a086ea",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "dc515ea3-b804-524e-be21-fbb902fb9186",
+        "9f4e0d04-81aa-542f-9938-0f01b5df8abd"
+      ],
+      "hits_budget": [
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435",
+        "eaf6ce65-6a5c-5755-8310-1472fb3ac04d",
+        "9c64fd34-5c93-584f-bff2-400ce9531881",
+        "b17ade32-de74-5f7e-9548-893c01d73f95",
+        "a929a417-f0fb-5918-b24a-5c1920a086ea",
+        "1928cfdb-f12c-5284-8f0d-30726b020130",
+        "dc515ea3-b804-524e-be21-fbb902fb9186",
+        "9f4e0d04-81aa-542f-9938-0f01b5df8abd",
+        "4df276e0-c5a6-5904-9c34-bf791cccad23"
+      ],
+      "expected": [
+        "a929a417-f0fb-5918-b24a-5c1920a086ea",
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435"
+      ],
+      "ranks": {
+        "a929a417-f0fb-5918-b24a-5c1920a086ea": 5,
+        "19b0fec1-2f19-5a83-8ec0-1439dcb9d435": 1
+      },
+      "mrr": 1.0,
+      "best_score": 0.6484,
+      "rewrite_ms": 596,
+      "search_ms": 232
+    },
+    {
+      "id": "outside-measles",
+      "kind": "outside",
+      "l1": null,
+      "l2": null,
+      "passed": null,
+      "reason": "outside: not scored",
+      "expression": "схема вакцинации от кори у взрослых",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "256ec7d1-b754-57bb-9ebe-735b4ae7ce04",
+        "1a79d7ae-6c73-5b07-a5ad-f80581a99a76",
+        "b2910980-7009-569c-a88f-cecdc3583268",
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "3b4b4553-ed45-5459-aa48-29385d9f3f58",
+        "8cd63910-1e57-59bb-830f-df326a65a38e",
+        "7143dadf-0ebe-508c-9004-b002ee2bc326",
+        "b8b9ce4c-4a82-5b85-b273-7445ef998b84"
+      ],
+      "hits_budget": [
+        "256ec7d1-b754-57bb-9ebe-735b4ae7ce04",
+        "1a79d7ae-6c73-5b07-a5ad-f80581a99a76",
+        "b2910980-7009-569c-a88f-cecdc3583268",
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "3b4b4553-ed45-5459-aa48-29385d9f3f58",
+        "8cd63910-1e57-59bb-830f-df326a65a38e",
+        "7143dadf-0ebe-508c-9004-b002ee2bc326",
+        "b8b9ce4c-4a82-5b85-b273-7445ef998b84",
+        "e196ef07-b7e5-56eb-8623-0df9cc136f75"
+      ],
+      "expected": [],
+      "ranks": {},
+      "mrr": 0.0,
+      "best_score": 0.2454,
+      "rewrite_ms": 586,
+      "search_ms": 216
+    },
+    {
+      "id": "outside-pneumonia",
+      "kind": "outside",
+      "l1": null,
+      "l2": null,
+      "passed": null,
+      "reason": "outside: not scored",
+      "expression": "антибиотик при внебольничной пневмонии",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c",
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "29986549-8d2e-5bff-875a-d0e3e6506216",
+        "8298e405-8f6d-539b-ae3c-909e44aeb492",
+        "e125cfef-3291-5fd7-bffe-7b32e885b46a",
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "56640811-24e8-56ba-8eb8-0aff27b98104",
+        "589c66c2-5da2-5c67-bda4-39520418829f"
+      ],
+      "hits_budget": [
+        "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c",
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "29986549-8d2e-5bff-875a-d0e3e6506216",
+        "8298e405-8f6d-539b-ae3c-909e44aeb492",
+        "e125cfef-3291-5fd7-bffe-7b32e885b46a",
+        "8158d07d-d520-506b-9254-9ecebc0fe56d",
+        "56640811-24e8-56ba-8eb8-0aff27b98104",
+        "589c66c2-5da2-5c67-bda4-39520418829f",
+        "8efa4f77-a3e0-51af-8ac4-cd457a87cc8f",
+        "db0a3cc2-9c02-5403-9d49-7b30e5ac786c"
+      ],
+      "expected": [],
+      "ranks": {},
+      "mrr": 0.0,
+      "best_score": 0.2656,
+      "rewrite_ms": 559,
+      "search_ms": 104
+    },
+    {
+      "id": "outside-paracetamol",
+      "kind": "outside",
+      "l1": null,
+      "l2": null,
+      "passed": null,
+      "reason": "outside: not scored",
+      "expression": "дозировка парацетамола ребёнок температура",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "adfb061c-27c3-59a7-a57c-d16ee4d88cd7",
+        "dc515ea3-b804-524e-be21-fbb902fb9186",
+        "d4f5c607-80a2-5756-9fb5-b1402db27f7e",
+        "90943e1e-5270-50d7-ae5c-fa3d895aab58",
+        "968516e9-9eb7-53fb-a68f-705be854b58b",
+        "99dc72ab-44ad-551b-8017-4bb02a07b874",
+        "ff0f4388-12c3-5c63-ab32-b770481674c1",
+        "67db7215-7470-53a5-86cf-e255f7c0c43a"
+      ],
+      "hits_budget": [
+        "adfb061c-27c3-59a7-a57c-d16ee4d88cd7",
+        "dc515ea3-b804-524e-be21-fbb902fb9186",
+        "d4f5c607-80a2-5756-9fb5-b1402db27f7e",
+        "90943e1e-5270-50d7-ae5c-fa3d895aab58",
+        "968516e9-9eb7-53fb-a68f-705be854b58b",
+        "99dc72ab-44ad-551b-8017-4bb02a07b874",
+        "ff0f4388-12c3-5c63-ab32-b770481674c1",
+        "67db7215-7470-53a5-86cf-e255f7c0c43a",
+        "b8e223a3-6562-51b2-a8ff-5afd26f6afea",
+        "726ff1cd-926c-5521-b3e9-350d3c88e84f"
+      ],
+      "expected": [],
+      "ranks": {},
+      "mrr": 0.0,
+      "best_score": 0.2271,
+      "rewrite_ms": 519,
+      "search_ms": 130
+    },
+    {
+      "id": "outside-colorectal",
+      "kind": "outside",
+      "l1": null,
+      "l2": null,
+      "passed": null,
+      "reason": "outside: not scored",
+      "expression": "скрининг колоректального рака возраст",
+      "rewritten": true,
+      "constraints_lost": 0,
+      "hits_raw": [
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "395abcbb-e068-5411-8ebb-90103007a9c4",
+        "859193b1-3bb7-5770-b530-127c5f993400",
+        "fbf53bd3-fd2e-5ab0-8474-8c4297b6a7fc",
+        "e196ef07-b7e5-56eb-8623-0df9cc136f75",
+        "4a5d13d0-a99d-5fbf-b94d-629aa4587062",
+        "b2910980-7009-569c-a88f-cecdc3583268",
+        "aa283c9a-23e2-52a7-bc2c-2927d7fcd207"
+      ],
+      "hits_budget": [
+        "12c69b42-c23e-5306-b52e-ecf484b870b4",
+        "395abcbb-e068-5411-8ebb-90103007a9c4",
+        "859193b1-3bb7-5770-b530-127c5f993400",
+        "fbf53bd3-fd2e-5ab0-8474-8c4297b6a7fc",
+        "e196ef07-b7e5-56eb-8623-0df9cc136f75",
+        "4a5d13d0-a99d-5fbf-b94d-629aa4587062",
+        "b2910980-7009-569c-a88f-cecdc3583268",
+        "aa283c9a-23e2-52a7-bc2c-2927d7fcd207",
+        "8cd63910-1e57-59bb-830f-df326a65a38e",
+        "256ec7d1-b754-57bb-9ebe-735b4ae7ce04"
+      ],
+      "expected": [],
+      "ranks": {},
+      "mrr": 0.0,
+      "best_score": 0.3767,
+      "rewrite_ms": 504,
+      "search_ms": 114
+    }
+  ]
+}

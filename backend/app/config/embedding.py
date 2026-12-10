@@ -1,36 +1,31 @@
-"""Настройки модели эмбеддингов GigaChat.
+"""Настройки модели эмбеддингов cloud.ru.
 
-Векторы считает внешний сервис, поэтому локальных путей и параметров инференса здесь
-больше нет: остались имя модели, размерность, размер порции и шаблон поискового запроса.
-Ключ авторизации и транспорт приходят из ``GigaChatSettings`` — те же, что у чата.
+Векторы считает внешний сервис по OpenAI-совместимому API, поэтому здесь только имя
+модели, размерность, размер порции, инструкция запроса и доступ к шлюзу. Ключ и TLS
+чата не используются: у эмбеддингов свой ключ ``CLOUD_API_KEY``.
 """
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 
-from app.config.gigachat import GigaChatSettings
+from app.config.base_settings import BaseEnvSettings
 
-DEFAULT_MODEL_ID = "EmbeddingsGigaR"
-"""Модель эмбеддингов по умолчанию: 2560 измерений, 4096 токенов контекста."""
+DEFAULT_MODEL_ID = "ai-sage/Giga-Embeddings-instruct-3B"
+"""Модель эмбеддингов по умолчанию: 2048 измерений, контекст 4096 токенов."""
 
-DEFAULT_DIMENSION = 2560
+DEFAULT_DIMENSION = 2048
 """Размерность вектора модели по умолчанию."""
 
-DEFAULT_QUERY_TEMPLATE = (
+DEFAULT_BASE_URL = "https://foundation-models.api.cloud.ru/v1"
+"""OpenAI-совместимый адрес Foundation Models."""
+
+DEFAULT_INSTRUCTION = (
     "Дан пункт врачебного протокола, необходимо найти абзац клинической рекомендации, "
-    "который его покрывает. Пункт: {text}"
+    "который его покрывает"
 )
-"""Шаблон поискового запроса: инструкция плюс сам запрос.
-
-Sber рекомендует для retrieval-задач отделять инструкцию переводом строки, но шаблон
-задаётся переменной окружения — однострочной, поэтому разделитель здесь текстовый.
-Документы кодируются без инструкции.
-"""
-
-TEXT_PLACEHOLDER = "{text}"
-"""Единственная подстановка, которую обязан содержать шаблон запроса."""
+"""Инструкция поискового запроса: документы кодируются без неё."""
 
 
-class EmbeddingSettings(GigaChatSettings):
+class EmbeddingSettings(BaseEnvSettings):
     """Модель эмбеддингов и параметры обращений к сервису.
 
     Размерность объявлена явно: она сверяется с коллекцией векторного хранилища и с
@@ -55,24 +50,43 @@ class EmbeddingSettings(GigaChatSettings):
         validation_alias="EMBEDDING_BATCH_SIZE",
         description="Сколько фрагментов уходит в сервис за один запрос",
     )
-    query_template: str = Field(
-        default=DEFAULT_QUERY_TEMPLATE,
-        validation_alias="EMBEDDING_QUERY_TEMPLATE",
-        description="Шаблон запроса с подстановкой {text}: документы кодируются без него",
+    query_instruction: str = Field(
+        default=DEFAULT_INSTRUCTION,
+        validation_alias="EMBEDDING_QUERY_INSTRUCTION",
+        description="Инструкция запроса: документы кодируются без неё",
+    )
+    api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias="CLOUD_API_KEY",
+        description="API-ключ cloud.ru: проверяется при первом обращении",
+    )
+    base_url: str = Field(
+        default=DEFAULT_BASE_URL,
+        validation_alias="EMBEDDING_BASE_URL",
+        description="Базовый адрес OpenAI-совместимого API",
+    )
+    timeout: float = Field(
+        default=60.0,
+        gt=0,
+        validation_alias="EMBEDDING_TIMEOUT",
+        description="Таймаут запроса к сервису эмбеддингов в секундах",
+    )
+    max_retries: int = Field(
+        default=3,
+        ge=0,
+        validation_alias="EMBEDDING_MAX_RETRIES",
+        description="Повторы на 408, 429 и 5xx внутри клиента",
     )
 
-    @field_validator("query_template")
+    @field_validator("query_instruction")
     @classmethod
-    def _require_text_placeholder(cls, value: str) -> str:
-        """Шаблон без подстановки отправил бы в поиск одну и ту же инструкцию.
-
-        Ошибка молчаливая: поиск вернул бы фрагменты по тексту инструкции, а не по
-        вопросу. Поэтому проверка здесь, а не в момент первого запроса.
-        """
-        if TEXT_PLACEHOLDER not in value:
-            raise ValueError(f"query template must contain {TEXT_PLACEHOLDER}")
-        return value
+    def _require_instruction(cls, value: str) -> str:
+        """Пустая инструкция меняет формат запроса и тихо ухудшает поиск."""
+        instruction = value.strip()
+        if not instruction:
+            raise ValueError("query instruction must not be empty")
+        return instruction
 
     def build_query(self, text: str) -> str:
-        """Подставить запрос в шаблон ровно один раз."""
-        return self.query_template.format(text=text)
+        """Собрать запрос в формате, на котором обучалась модель."""
+        return f"Instruct: {self.query_instruction}\nQuery: {text}"

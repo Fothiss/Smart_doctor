@@ -161,3 +161,33 @@ def test_search_on_closed_store_raises() -> None:
 
     with pytest.raises(VectorStoreError, match="failed to search chunks"):
         store.search(_axis_vector(0), [GUIDELINE_ID], limit=3)
+
+
+def test_build_drops_collections_of_other_dimensions(tmp_path: Path) -> None:
+    """Коллекции той же базы с другой размерностью удаляются при сборке хранилища."""
+    settings = DatabaseSettings(
+        qdrant_mode=QdrantMode.LOCAL,
+        qdrant_local_path=tmp_path / "qdrant",
+        qdrant_collection="chunks",
+    )
+    client = create_client(settings)
+    try:
+        for name, size in (("chunks__8", 8), ("chunks__16", 16), ("other__16", 16)):
+            client.create_collection(
+                collection_name=name,
+                vectors_config=models.VectorParams(
+                    size=size, distance=models.Distance.COSINE
+                ),
+            )
+    finally:
+        client.close()
+
+    store = ChunkVectorStore.build(settings, 8)
+    try:
+        names = {item.name for item in store._client.get_collections().collections}
+    finally:
+        store.close()
+
+    assert "chunks__8" in names
+    assert "chunks__16" not in names
+    assert "other__16" in names

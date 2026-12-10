@@ -35,6 +35,7 @@ def _manifest(settings: Settings, status: GuidelineStatus = GuidelineStatus.READ
         sha256="1" * 64,
         status=status,
         created_at=datetime.now(UTC),
+        embedding_model=settings.embedding.model_id,
     )
     target = settings.backend.guidelines_dir / str(guideline.guideline_id)
     target.mkdir(parents=True, exist_ok=True)
@@ -221,7 +222,7 @@ class _RaisingEmbedder(FakeEmbedder):
     """Эмбеддер, который не может посчитать вектор запроса: проверка ответа `502`."""
 
     def encode_query(self, text: str) -> list[float]:
-        raise EmbeddingError("GIGACHAT_TOKEN is not set")
+        raise EmbeddingError("CLOUD_API_KEY is not set")
 
 
 def test_embedding_failure_is_bad_gateway(
@@ -239,7 +240,7 @@ def test_embedding_failure_is_bad_gateway(
 
     assert response.status_code == 502
     assert "эмбеддинг" in response.json()["detail"]
-    assert "GIGACHAT_TOKEN" in response.json()["detail"]
+    assert "CLOUD_API_KEY" in response.json()["detail"]
 
 
 def test_not_found_status_keeps_search_context(

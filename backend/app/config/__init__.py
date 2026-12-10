@@ -6,10 +6,10 @@
 
 - ``base_settings`` — базовое чтение окружения и собственные настройки бэкенда
 - ``database`` — PostgreSQL и Qdrant
-- ``gigachat`` — доступ к GigaChat API: ключ, scope, адрес, TLS, повторы
+- ``gigachat`` — доступ к GigaChat API чата: ключ, scope, адрес, TLS, повторы
 - ``llm`` — провайдер LLM, модели чата и переписывания запроса
 - ``chat`` — параметры чата по клинрекам
-- ``embedding`` — модель эмбеддингов GigaChat
+- ``embedding`` — модель эмбеддингов cloud.ru и доступ к её API
 """
 
 from app.config.base_settings import (
