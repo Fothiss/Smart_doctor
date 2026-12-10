@@ -6,6 +6,7 @@
 эмбеддингов.
 """
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
@@ -14,6 +15,8 @@ from qdrant_client import QdrantClient, models
 
 from app.config.database import DatabaseSettings, QdrantMode
 from app.schemas.chunk import Chunk
+
+logger = logging.getLogger(__name__)
 
 
 class VectorStoreError(Exception):
@@ -80,6 +83,7 @@ class ChunkVectorStore:
             dimension=dimension,
         )
         store.ensure_collection()
+        store.drop_foreign_dimensions(settings.qdrant_collection)
         return store
 
     def ensure_collection(self) -> None:
@@ -107,6 +111,28 @@ class ChunkVectorStore:
                 f"collection {self._collection} stores {size}-dimensional vectors, "
                 f"but the model produces {self._dimension}"
             )
+
+    def drop_foreign_dimensions(self, base: str) -> list[str]:
+        """Удалить коллекции той же базы с другой размерностью.
+
+        Векторы другой модели несовместимы с текущим пространством, а имя коллекции
+        содержит размерность — после смены модели они остаются мусором, который легко
+        принять за рабочий индекс. Удаляются только коллекции этой базы: чужие имена
+        не затрагиваются.
+        """
+        current = f"{base}__{self._dimension}"
+        prefix = f"{base}__"
+        dropped: list[str] = []
+        try:
+            names = [item.name for item in self._client.get_collections().collections]
+            dropped = [name for name in names if name.startswith(prefix) and name != current]
+            for name in dropped:
+                self._client.delete_collection(name)
+        except Exception as exc:
+            raise VectorStoreError(f"failed to drop stale collections: {exc}") from exc
+        if dropped:
+            logger.info("Dropped vector collections of other dimensions: %s", ", ".join(dropped))
+        return dropped
 
     def upsert(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         """Записать чанки вместе с их векторами."""

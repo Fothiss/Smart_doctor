@@ -33,6 +33,9 @@ logger = logging.getLogger(__name__)
 INTERRUPTED_MESSAGE = "индексация прервана перезапуском сервера"
 """Причина отказа для клинреков, застигнутых в обработке при старте процесса."""
 
+STALE_MODEL_MESSAGE = "векторы посчитаны другой моделью — требуется переиндексация"
+"""Причина отказа для клинреков, чьё пространство векторов не совпадает с текущим."""
+
 RECONCILE_LIMIT = 10_000
 """Сколько клинреков просматривается при снятии зависших индексаций."""
 
@@ -87,6 +90,27 @@ def reconcile_interrupted(guidelines: GuidelineService) -> list[UUID]:
         guidelines.save(failed)
         interrupted.append(guideline.guideline_id)
     return interrupted
+
+
+def reconcile_stale_model(guidelines: GuidelineService, model_id: str) -> list[UUID]:
+    """Снять с `ready` клинреки, векторы которых посчитаны другой моделью.
+
+    Векторы такого клинрека при смене модели удаляются из хранилища, поэтому `ready`
+    обещал бы поиск по фрагментам, которых больше нет. Причина отказа называет
+    переиндексацию — единственное, что возвращает клинреку рабочее состояние.
+    """
+    stale: list[UUID] = []
+    for guideline in guidelines.list(
+        status=GuidelineStatus.READY, limit=RECONCILE_LIMIT, offset=0
+    ):
+        if guideline.embedding_model == model_id:
+            continue
+        failed = guideline.model_copy(
+            update={"status": GuidelineStatus.FAILED, "error": STALE_MODEL_MESSAGE}
+        )
+        guidelines.save(failed)
+        stale.append(guideline.guideline_id)
+    return stale
 
 
 def _batches(items: Sequence[Chunk], size: int) -> Iterator[Sequence[Chunk]]:
