@@ -18,8 +18,8 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 """Корень ``backend``: при запуске файлом он не попадает в ``sys.path``."""
 
-from app.clients.vector_store import create_client  # noqa: E402
 from app.config import get_settings  # noqa: E402
+from app.infrastructure.vector_store import create_client  # noqa: E402
 
 EVAL_DIR = Path(__file__).resolve().parent
 DUMP_JSON = EVAL_DIR / "chunk_dump.json"
@@ -55,9 +55,7 @@ def iter_payloads(client: Any, collection: str) -> Iterator[dict[str, Any]]:
 def dump(chunks: list[dict[str, Any]]) -> None:
     """Записать JSON и markdown-выжимку по собранным чанкам."""
     chunks.sort(key=lambda chunk: (str(chunk.get("guideline_id")), chunk.get("chunk_index", 0)))
-    DUMP_JSON.write_text(
-        json.dumps(chunks, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    DUMP_JSON.write_text(json.dumps(chunks, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     by_section: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for chunk in chunks:

@@ -1,26 +1,22 @@
-"""Сборка долгоживущих зависимостей приложения.
-
-Клиент векторного хранилища и клиент эмбеддингов дорогие и держат состояние: локальный
-Qdrant — эксклюзивную блокировку каталога, клиент cloud.ru — соединения и таймауты.
-Поэтому они создаются один раз на процесс и лениво — приложение обязано обслуживать
-загрузку и просмотр клинреков даже тогда, когда ключ провайдера ещё не настроен.
-"""
+"""Сборка долгоживущих зависимостей приложения."""
 
 import logging
 from uuid import UUID
 
-from app.clients.embeddings import Embedder, build_embedder
-from app.clients.llm import LLMClient, build_llm_client
-from app.clients.vector_store import ChunkVectorStore, VectorStoreError
-from app.config import Settings
-from app.services.chunking import ChunkingParams
-from app.services.guidelines import GuidelineService
-from app.services.indexing import (
+from app.application.guidelines import GuidelineService
+from app.application.indexing import (
     GuidelineIndexer,
     IndexingInProgressError,
     reconcile_interrupted,
     reconcile_stale_model,
 )
+from app.config import Settings
+from app.domain.chunking import ChunkingParams
+from app.domain.ports import Embedder, LLMClient, VectorStore
+from app.infrastructure.embeddings import build_embedder
+from app.infrastructure.llm import build_llm_client
+from app.infrastructure.pdf_text import PdfplumberReader
+from app.infrastructure.vector_store import ChunkVectorStore, VectorStoreError
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +28,7 @@ class Runtime:
         self,
         settings: Settings,
         embedder: Embedder | None = None,
-        store: ChunkVectorStore | None = None,
+        store: VectorStore | None = None,
         llm: LLMClient | None = None,
     ) -> None:
         self.settings = settings
@@ -52,38 +48,30 @@ class Runtime:
             self._embedder = build_embedder(self.settings.embedding)
         return self._embedder
 
-    @property
-    def store(self) -> ChunkVectorStore:
+    async def store(self) -> VectorStore:
         """Векторное хранилище: коллекция проверяется при сборке."""
         if self._store is None:
-            self._store = ChunkVectorStore.build(
+            self._store = await ChunkVectorStore.build(
                 self.settings.database, self.settings.embedding.dimension
             )
         return self._store
 
     @property
     def llm(self) -> LLMClient:
-        """Клиент LLM: создаётся при первом вопросе, ключ не нужен остальным экранам.
-
-        Лениво по той же причине, что и модель эмбеддингов: загрузка, просмотр и
-        валидация формы обязаны работать без настроенного чата.
-        """
+        """Клиент LLM: создаётся при первом вопросе, ключ не нужен остальным экранам."""
         if self._llm is None:
             self._llm = build_llm_client(self.settings.llm)
         return self._llm
 
     @property
     def indexer(self) -> GuidelineIndexer:
-        """Индексатор с одним рабочим слотом.
-
-        Векторное хранилище передаётся фабрикой: открывается только перед записью
-        чанков, поэтому непригодный документ не трогает Qdrant вообще.
-        """
+        """Индексатор с одним рабочим слотом."""
         if self._indexer is None:
             backend = self.settings.backend
             self._indexer = GuidelineIndexer(
-                store_factory=lambda: self.store,
+                store_factory=self.store,
                 embedder=self.embedder,
+                pdf_reader=PdfplumberReader(),
                 params=ChunkingParams(
                     target_chars=backend.chunk_target_chars,
                     min_chars=backend.chunk_min_chars,
@@ -95,53 +83,37 @@ class Runtime:
         return self._indexer
 
     def start(self) -> None:
-        """Снять зависшие индексации и клинреки с несовместимыми векторами.
-
-        Векторное хранилище здесь не открывается: оно нужно только индексации, а её
-        недоступность не должна мешать загрузке и просмотру клинреков. Реконсиляция
-        модели идёт до первого открытия хранилища — иначе метаданные успели бы
-        пообещать поиск по векторам, которые будут удалены.
-        """
+        """Снять зависшие индексации и клинреки с несовместимыми векторами."""
         interrupted: list[UUID] = reconcile_interrupted(self.guidelines)
         if interrupted:
             logger.info("Marked %d interrupted ingestions as failed", len(interrupted))
-        stale: list[UUID] = reconcile_stale_model(
-            self.guidelines, self.settings.embedding.model_id
-        )
+        stale: list[UUID] = reconcile_stale_model(self.guidelines, self.settings.embedding.model_id)
         if stale:
             logger.info("Marked %d guidelines with stale embeddings as failed", len(stale))
 
     def is_indexing(self, guideline_id: UUID) -> bool:
-        """Идёт ли индексация клинрека.
-
-        Индексер не собирается по требованию: он тянет модель эмбеддингов, а проверка
-        «идёт ли работа» не должна будить веса на несколько гигабайт.
-        """
+        """Идёт ли индексация клинрека."""
         return self._indexer is not None and self._indexer.is_running(guideline_id)
 
-    def delete_guideline(self, guideline_id: UUID) -> None:
-        """Удалить клинрек целиком: сначала чанки, затем файлы.
-
-        Порядок — часть контракта. Если векторное хранилище недоступно, клинрек
-        остаётся целым и в библиотеке, а не превращается в набор чанков без документа:
-        цитата на такой фрагмент перестала бы открываться.
-
-        Отсутствие клинрека проверяется до обращения к Qdrant, чтобы `404` не зависел
-        от доступности хранилища.
-        """
+    async def delete_guideline(self, guideline_id: UUID) -> None:
+        """Удалить клинрек целиком: сначала чанки, затем файлы."""
         if self.is_indexing(guideline_id):
             raise IndexingInProgressError(guideline_id)
         self.guidelines.get(guideline_id)
-        self.store.delete_guideline(guideline_id)
+        store = await self.store()
+        await store.delete_guideline(guideline_id)
         self.guidelines.delete(guideline_id)
 
-    def close(self) -> None:
-        """Освободить векторное хранилище и клиент LLM, если они открывались."""
+    async def close(self) -> None:
+        """Освободить векторное хранилище и клиенты, если они открывались."""
         if self._store is not None:
             try:
-                self._store.close()
+                await self._store.close()
             except VectorStoreError as exc:
                 logger.warning("Failed to close vector store: %s", exc)
             self._store = None
+        if self._embedder is not None:
+            await self._embedder.aclose()
+            self._embedder = None
         # Внешние клиенты живут столько же, сколько процесс: соединения переиспользуются
         self._llm = None

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 from fakes import FakeEmbedder
-from qdrant_client import QdrantClient
+from qdrant_client import AsyncQdrantClient
 
-from app.clients.vector_store import ChunkVectorStore
+from app.application.guidelines import GuidelineService
 from app.config import (
     BackendSettings,
     ChatSettings,
@@ -17,7 +17,7 @@ from app.config import (
     QdrantMode,
     Settings,
 )
-from app.services.guidelines import GuidelineService
+from app.infrastructure.vector_store import ChunkVectorStore
 
 PDF_BYTES = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
 
@@ -95,12 +95,12 @@ def fake_embedder() -> FakeEmbedder:
 
 
 @pytest.fixture
-def memory_store(fake_embedder: FakeEmbedder) -> ChunkVectorStore:
+async def memory_store(fake_embedder: FakeEmbedder) -> ChunkVectorStore:
     """Векторное хранилище в памяти: каталог не занимается и блокировка не мешает."""
     store = ChunkVectorStore(
-        client=QdrantClient(":memory:"),
+        client=AsyncQdrantClient(":memory:"),
         collection=f"test_chunks__{fake_embedder.dimension}",
         dimension=fake_embedder.dimension,
     )
-    store.ensure_collection()
+    await store.ensure_collection()
     return store

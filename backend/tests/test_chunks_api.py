@@ -1,6 +1,6 @@
 """Проверки эндпоинтов фрагментов и запуска индексации."""
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -8,16 +8,16 @@ import pytest
 from fakes import FakeEmbedder
 from fastapi.testclient import TestClient
 
-from app.clients.vector_store import ChunkVectorStore
 from app.config import Settings
+from app.domain.chunk import Chunk, ChunkRect
+from app.domain.guideline import GuidelineStatus
+from app.infrastructure.vector_store import ChunkVectorStore
 from app.main import create_app
 from app.runtime import Runtime
-from app.schemas.chunk import Chunk, ChunkRect
-from app.schemas.guideline import GuidelineStatus
 
 
 @pytest.fixture
-def runtime(
+async def runtime(
     settings: Settings, fake_embedder: FakeEmbedder, memory_store: ChunkVectorStore
 ) -> Runtime:
     """Рантайм с подменёнными моделью и хранилищем: сеть и веса не нужны."""
@@ -25,7 +25,7 @@ def runtime(
 
 
 @pytest.fixture
-def client(runtime: Runtime, settings: Settings) -> Iterator[TestClient]:
+async def client(runtime: Runtime, settings: Settings) -> AsyncIterator[TestClient]:
     """Клиент приложения с запущенным жизненным циклом."""
     with TestClient(create_app(settings, runtime)) as test_client:
         yield test_client
@@ -58,7 +58,7 @@ def _chunk(guideline_id: str, pages: list[int]) -> Chunk:
     )
 
 
-def test_upload_answers_before_indexing_and_then_becomes_ready(
+async def test_upload_answers_before_indexing_and_then_becomes_ready(
     client: TestClient, runtime: Runtime, mini_pdf: Path
 ) -> None:
     """Ответ на загрузку приходит со статусом `uploaded`, индексация идёт после."""
@@ -74,7 +74,7 @@ def test_upload_answers_before_indexing_and_then_becomes_ready(
     assert indexed["indexed_at"] is not None
 
 
-def test_new_fields_are_optional_for_old_manifest(
+async def test_new_fields_are_optional_for_old_manifest(
     client: TestClient, runtime: Runtime, mini_pdf: Path
 ) -> None:
     """Манифест без полей индексации читается, а новые поля попадают в ответ."""
@@ -97,14 +97,14 @@ def test_new_fields_are_optional_for_old_manifest(
     assert response.json()["embedding_model"] is None
 
 
-def test_chunk_endpoint_returns_text_and_rects(
+async def test_chunk_endpoint_returns_text_and_rects(
     client: TestClient, memory_store: ChunkVectorStore, runtime: Runtime, mini_pdf: Path
 ) -> None:
     """Одно- и многостраничный чанк отдаются с текстом, секцией и прямоугольниками."""
     guideline_id = _upload(client, mini_pdf)["guideline_id"]
     single = _chunk(guideline_id, [5])
     spanning = _chunk(guideline_id, [7, 8])
-    memory_store.upsert([single, spanning], [[0.1] * 8, [0.2] * 8])
+    await memory_store.upsert([single, spanning], [[0.1] * 8, [0.2] * 8])
 
     first = client.get(f"/api/chunks/{single.chunk_id}")
     second = client.get(f"/api/chunks/{spanning.chunk_id}")
@@ -119,7 +119,7 @@ def test_chunk_endpoint_returns_text_and_rects(
     assert second.json()["bbox"] == second.json()["rects"][0]["bbox"]
 
 
-def test_unknown_chunk_is_not_found(client: TestClient) -> None:
+async def test_unknown_chunk_is_not_found(client: TestClient) -> None:
     """Неизвестный идентификатор фрагмента даёт 404."""
     response = client.get(f"/api/chunks/{uuid4()}")
 
@@ -127,7 +127,7 @@ def test_unknown_chunk_is_not_found(client: TestClient) -> None:
     assert "not found" in response.json()["detail"]
 
 
-def test_index_endpoint_requeues_failed_guideline(
+async def test_index_endpoint_requeues_failed_guideline(
     client: TestClient, runtime: Runtime, mini_pdf: Path
 ) -> None:
     """Повтор для упавшего клинрека возвращает его в обработку и доводит до `ready`."""
@@ -144,7 +144,7 @@ def test_index_endpoint_requeues_failed_guideline(
     assert client.get(f"/api/guidelines/{guideline_id}").json()["status"] == "ready"
 
 
-def test_index_endpoint_conflicts_while_running(
+async def test_index_endpoint_conflicts_while_running(
     client: TestClient, runtime: Runtime, mini_pdf: Path
 ) -> None:
     """Повтор во время идущей индексации отклоняется."""
@@ -160,14 +160,14 @@ def test_index_endpoint_conflicts_while_running(
     assert "already running" in response.json()["detail"]
 
 
-def test_index_endpoint_unknown_guideline(client: TestClient) -> None:
+async def test_index_endpoint_unknown_guideline(client: TestClient) -> None:
     """Повтор для неизвестного клинрека даёт 404."""
     response = client.post(f"/api/guidelines/{uuid4()}/index")
 
     assert response.status_code == 404
 
 
-def test_failed_indexing_is_visible_in_guideline(
+async def test_failed_indexing_is_visible_in_guideline(
     client: TestClient, runtime: Runtime, scanned_pdf: Path
 ) -> None:
     """Отказ индексации виден через API вместе с причиной."""

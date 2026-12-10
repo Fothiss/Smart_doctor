@@ -20,17 +20,7 @@ class QdrantMode(StrEnum):
 
 
 class DatabaseSettings(BaseEnvSettings):
-    """Подключения к PostgreSQL и Qdrant.
-
-    ``DATABASE_URL`` без рабочего значения по умолчанию: DSN с паролем не хранится
-    в коде. Пока эндпоинты БД не используют (см. README), переменная может быть
-    не задана; обращение к ней через :attr:`sqlalchemy_url` падает явно, а не
-    подключается к случайной локальной базе.
-
-    Режим Qdrant задан явно: неявный выбор «есть URL — значит сервер» уводил бы
-    локальный запуск в сеть по адресу из Docker Compose и ронял его на
-    несуществующем хосте.
-    """
+    """Подключения к PostgreSQL и Qdrant."""
 
     database_url: str | None = Field(
         default=None,

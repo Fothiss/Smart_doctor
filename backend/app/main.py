@@ -4,21 +4,20 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import uvicorn
 from fastapi import FastAPI
 
+from app.api.errors import app_error_handler
+from app.api.routers import chat, chunks, guidelines, health, protocols
 from app.config import Settings, get_settings
-from app.routers import chat, chunks, guidelines, health, protocols
+from app.domain.errors import AppError
 from app.runtime import Runtime
 
 logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None, runtime: Runtime | None = None) -> FastAPI:
-    """Собрать приложение со всеми роутерами.
-
-    Настройки и собранные зависимости можно подменить в тестах: рантайм держит модель
-    эмбеддингов и клиент векторного хранилища, а им в тестах место не всегда есть.
-    """
+    """Собрать приложение со всеми роутерами."""
     settings = settings if settings is not None else get_settings()
     resolved = runtime if runtime is not None else Runtime(settings)
 
@@ -29,7 +28,7 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
         try:
             yield
         finally:
-            resolved.close()
+            await resolved.close()
 
     app = FastAPI(
         title=settings.backend.app_name,
@@ -37,6 +36,7 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
         lifespan=lifespan,
     )
     app.state.runtime = resolved
+    app.add_exception_handler(AppError, app_error_handler)
     app.include_router(health.router)
     app.include_router(guidelines.router)
     app.include_router(chunks.router)
@@ -45,4 +45,16 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
     return app
 
 
-app = create_app()
+def main() -> None:
+    """Поднять сервер с настройками из окружения."""
+    settings = get_settings()
+    logging.basicConfig(
+        level=settings.backend.log_level.upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    uvicorn.run(
+        create_app(settings),
+        host=settings.backend.host,
+        port=settings.backend.port,
+        log_level=settings.backend.log_level.lower(),
+    )

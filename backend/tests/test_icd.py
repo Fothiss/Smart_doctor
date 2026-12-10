@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.services.icd import (
+from app.domain.icd import (
     InvalidIcdCodeError,
     matches_icd,
     normalize_code,
@@ -57,7 +57,5 @@ def test_normalize_codes_rejects_invalid_member() -> None:
         ("J06", "I10", False),
     ],
 )
-def test_matches_icd_compares_by_segment(
-    stored: str, query: str, expected: bool
-) -> None:
+def test_matches_icd_compares_by_segment(stored: str, query: str, expected: bool) -> None:
     assert matches_icd(stored, query) is expected

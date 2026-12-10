@@ -4,9 +4,9 @@ from uuid import UUID, uuid4
 
 from fakes import FakeEmbedder, FakeSearchStore
 
-from app.clients.vector_store import ScoredChunk
-from app.schemas.chunk import Chunk, ChunkRect
-from app.services.retrieval import RetrievalService, fit_budget
+from app.application.retrieval import RetrievalService, fit_budget
+from app.domain.chunk import Chunk, ChunkRect
+from app.infrastructure.vector_store import ScoredChunk
 
 GUIDELINE_ID = uuid4()
 OTHER_GUIDELINE_ID = uuid4()

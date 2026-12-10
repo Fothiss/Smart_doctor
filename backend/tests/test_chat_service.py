@@ -6,22 +6,22 @@ from uuid import UUID, uuid4
 import pytest
 from fakes import FakeEmbedder, FakeLLM, FakeSearchStore
 
-from app.clients.vector_store import ScoredChunk
-from app.config import ChatSettings
-from app.schemas.chat import ChatAskRequest, ChatMessage, ChatStatus
-from app.schemas.chunk import Chunk, ChunkRect
-from app.schemas.guideline import Guideline, GuidelineStatus
-from app.services.chat import (
+from app.application.chat import (
     ChatGuidelineNotFoundError,
     ChatGuidelineNotReadyError,
     ChatRequestError,
     ChatService,
 )
-from app.services.guidelines import GuidelineService
-from app.services.prompts.chat import LlmAnswer, LlmCitation
-from app.services.prompts.rewrite import SearchQuery
-from app.services.query_rewrite import QueryRewriter
-from app.services.retrieval import RetrievalService
+from app.application.guidelines import GuidelineService
+from app.application.prompts.rewrite import SearchQuery
+from app.application.query_rewrite import QueryRewriter
+from app.application.retrieval import RetrievalService
+from app.application.schemas.chat import ChatAskRequest, ChatMessage, ChatStatus
+from app.config import ChatSettings
+from app.domain.chat import LlmAnswer, LlmCitation
+from app.domain.chunk import Chunk, ChunkRect
+from app.domain.guideline import Guideline, GuidelineStatus
+from app.infrastructure.vector_store import ScoredChunk
 
 CHUNK_TEXT = "Целевой уровень АД — ниже 140/90 мм рт. ст. При хорошей переносимости — 130/80."
 QUESTION = "до какого давления снижать пациенту 60 лет?"

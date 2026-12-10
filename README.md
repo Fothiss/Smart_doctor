@@ -22,8 +22,8 @@ AI-ассистент для врача: проверка врачебного �
 
 ## Функциональные блоки
 
-- Ingestion: парсинг PDF → иерархический чанкинг → embeddings → векторная БД (реализовано для
-  локальной ФС и локального Qdrant; контейнерный путь — отдельная итерация)
+- Ingestion: парсинг PDF → иерархический чанкинг → embeddings → векторная БД (локальный Qdrant
+  при нативном запуске и сервер Qdrant в Docker Compose)
 - Protocol parser: разбиение формы на атомарные утверждения
 - RAG: hybrid retrieval (BM25 + vector) + reranker
 - Comparator: LLM со structured output, обязательный `chunk_id` для каждого вердикта
@@ -35,7 +35,8 @@ AI-ассистент для врача: проверка врачебного �
 - **Frontend:** SPA + PDF viewer (React + TypeScript + PDF.js)
 - **Backend:** FastAPI (Python 3.12, `uv`)
 - **БД:** PostgreSQL (метаданные, история, feedback)
-- **Векторная БД:** Qdrant (по умолчанию локальный режим `qdrant-client` в `backend/storage/qdrant`)
+- **Векторная БД:** Qdrant: локальный режим `qdrant-client` (`backend/storage/qdrant`) при нативном
+  запуске; сервер `qdrant` в Docker Compose (`QDRANT_MODE=server`)
 - **Хранилище PDF:** локальная ФС
 - **LLM:** клиент напрямую — GigaChat или DeepSeek (выбор через env, единый интерфейс)
 - **Embeddings:** локально (`Qwen3-Embedding-0.6B`, 1024 измерения; Sentence-Transformers, CPU;

@@ -1,10 +1,4 @@
-"""Настройки LLM-провайдера и клиента GigaChat.
-
-Учётные данные GigaChat и параметры транспорта живут в ``app/config/gigachat.py``: тот же
-ключ и тот же TLS нужны эмбеддингам. Здесь остаётся только то, что относится к чату —
-выбор провайдера, имена моделей и способ передачи схемы ответа. Параметры чата — в
-``app/config/chat.py``: слишком разные причины менять эти значения.
-"""
+"""Настройки LLM-провайдера и клиента GigaChat."""
 
 from enum import StrEnum
 
@@ -21,23 +15,14 @@ class LLMProvider(StrEnum):
 
 
 class StructuredMethod(StrEnum):
-    """Способ получить от модели ответ по схеме.
-
-    ``function_calling`` — схема передаётся описанием функции: работает на всех моделях.
-    ``json_schema`` — нативное ограничение ``response_format``: точнее, но пока beta.
-    """
+    """Способ получить от модели ответ по схеме."""
 
     FUNCTION_CALLING = "function_calling"
     JSON_SCHEMA = "json_schema"
 
 
 class LLMSettings(GigaChatSettings):
-    """Провайдер LLM, модели и учётные данные GigaChat.
-
-    Наследование от ``GigaChatSettings`` даёт плоские поля ``gigachat_*``: ключ
-    авторизации читается из той же переменной, что и клиентом эмбеддингов, поэтому
-    расхождение между чатом и эмбеддингами невозможно.
-    """
+    """Провайдер LLM, модели и учётные данные GigaChat."""
 
     llm_provider: LLMProvider = Field(
         default=LLMProvider.GIGACHAT,

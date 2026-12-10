@@ -8,7 +8,7 @@
 - ✅ реализовано
 - 🚧 план (контракт согласован, кода нет)
 
-Базовый префикс — `/api`. Схемы — Pydantic (`app/schemas/`). Формат ошибок — `{"detail": ...}`:
+Базовый префикс — `/api`. Схемы — Pydantic (`app/application/schemas/` и `app/api/schemas/`). Формат ошибок — `{"detail": ...}`:
 строка для 4xx-валидации, объект для `409`.
 
 ---
@@ -35,7 +35,7 @@ Liveness-проба для Docker healthcheck и compose. Обращений к 
 - `status` (`"ok"`) — всегда `ok`, если процесс жив
 - `version` (`str`) — версия приложения
 
-Реализация: [app/routers/health.py](app/routers/health.py).
+Реализация: [app/api/routers/health.py](app/api/routers/health.py).
 
 ---
 
@@ -124,7 +124,7 @@ Ingestion асинхронный: загрузка → извлечение те
   ```
 - `413` — размер превышает `MAX_UPLOAD_SIZE_MB`
 
-Реализация: [app/routers/guidelines.py](app/routers/guidelines.py), [app/schemas/guideline.py](app/schemas/guideline.py), [app/services/guidelines.py](app/services/guidelines.py).
+Реализация: [app/api/routers/guidelines.py](app/api/routers/guidelines.py), [app/domain/guideline.py](app/domain/guideline.py), [app/application/guidelines.py](app/application/guidelines.py).
 
 ### ✅ `GET /api/guidelines`
 
@@ -164,7 +164,7 @@ Ingestion асинхронный: загрузка → извлечение те
 
 - `422` — некорректные query-параметры, включая код МКБ вне формата
 
-Реализация: [app/routers/guidelines.py](app/routers/guidelines.py), [app/services/guidelines.py](app/services/guidelines.py).
+Реализация: [app/api/routers/guidelines.py](app/api/routers/guidelines.py), [app/application/guidelines.py](app/application/guidelines.py).
 
 ### ✅ `GET /api/guidelines/{guideline_id}`
 
@@ -194,7 +194,7 @@ Ingestion асинхронный: загрузка → извлечение те
 
 - `404` — клинрек не найден
 
-Реализация: [app/routers/guidelines.py](app/routers/guidelines.py), [app/services/guidelines.py](app/services/guidelines.py).
+Реализация: [app/api/routers/guidelines.py](app/api/routers/guidelines.py), [app/application/guidelines.py](app/application/guidelines.py).
 
 ### ✅ `GET /api/guidelines/{guideline_id}/file`
 
@@ -215,7 +215,7 @@ Ingestion асинхронный: загрузка → извлечение те
 
 - `404` — клинрек или указанная версия не найдены
 
-Реализация: [app/routers/guidelines.py](app/routers/guidelines.py), [app/services/guidelines.py](app/services/guidelines.py).
+Реализация: [app/api/routers/guidelines.py](app/api/routers/guidelines.py), [app/application/guidelines.py](app/application/guidelines.py).
 
 ### ✅ `POST /api/guidelines/{guideline_id}/index`
 
@@ -253,7 +253,7 @@ Ingestion асинхронный: загрузка → извлечение те
 - `409` — по клинреку идёт индексация: удаление станет доступно после её окончания
 - `503` — векторное хранилище недоступно; файлы и метаданные при этом не тронуты
 
-Реализация: [app/routers/guidelines.py](app/routers/guidelines.py), [app/runtime.py](app/runtime.py), [app/services/guidelines.py](app/services/guidelines.py).
+Реализация: [app/api/routers/guidelines.py](app/api/routers/guidelines.py), [app/runtime.py](app/runtime.py), [app/application/guidelines.py](app/application/guidelines.py).
 
 ### ✅ `GET /api/chunks/{chunk_id}`
 
@@ -312,7 +312,7 @@ Ingestion асинхронный: загрузка → извлечение те
 - `404` — фрагмент не найден
 - `503` — векторное хранилище недоступно
 
-Реализация: [app/routers/chunks.py](app/routers/chunks.py), [app/clients/vector_store.py](app/clients/vector_store.py).
+Реализация: [app/api/routers/chunks.py](app/api/routers/chunks.py), [app/infrastructure/vector_store.py](app/infrastructure/vector_store.py).
 
 Инвариант: `chunk_id` из вердикта всегда резолвится в существующий чанк своей версии документа.
 Идентификаторы детерминированы, поэтому повторная индексация не осиротит ссылки в уже выданных
@@ -417,7 +417,7 @@ Ingestion асинхронный: загрузка → извлечение те
 - `404` — клинрек или указанная версия не найдены
 - `409` — клинрек не в статусе `ready`; в `detail` его текущий статус
 
-Реализация: [app/routers/protocols.py](app/routers/protocols.py), [app/schemas/protocol.py](app/schemas/protocol.py), [app/services/protocols.py](app/services/protocols.py).
+Реализация: [app/api/routers/protocols.py](app/api/routers/protocols.py), [app/application/schemas/protocol.py](app/application/schemas/protocol.py), [app/application/protocols.py](app/application/protocols.py).
 
 ### 🚧 `POST /api/protocols`
 
@@ -766,7 +766,7 @@ Ingestion асинхронный: загрузка → извлечение те
 - `502` — LLM недоступна, отказала или ответ не соответствует схеме
 - `503` — векторное хранилище недоступно
 
-Реализация: [app/routers/chat.py](app/routers/chat.py), [app/services/chat.py](app/services/chat.py), [app/schemas/chat.py](app/schemas/chat.py).
+Реализация: [app/api/routers/chat.py](app/api/routers/chat.py), [app/application/chat.py](app/application/chat.py), [app/application/schemas/chat.py](app/application/schemas/chat.py).
 
 ---
 

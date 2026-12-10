@@ -7,15 +7,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.schemas.guideline import Guideline, GuidelineStatus
-from app.schemas.protocol import (
-    IcdDiagnosis,
-    ProtocolDraftRequest,
-    ProtocolForm,
-    ProtocolPrescription,
-)
-from app.services.guidelines import GuidelineNotFoundError, GuidelineService
-from app.services.protocols import (
+from app.application.guidelines import GuidelineNotFoundError, GuidelineService
+from app.application.protocols import (
     COMPLAINTS_MAX_CHARS,
     PRESCRIPTIONS_MAX,
     GuidelineNotReadyError,
@@ -24,6 +17,13 @@ from app.services.protocols import (
     build_statements,
     validate_form,
 )
+from app.application.schemas.protocol import (
+    IcdDiagnosis,
+    ProtocolDraftRequest,
+    ProtocolForm,
+    ProtocolPrescription,
+)
+from app.domain.guideline import Guideline, GuidelineStatus
 
 PDF_BYTES = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
 
@@ -113,9 +113,7 @@ def test_validate_form_rejects_empty_diagnosis_name() -> None:
 
 def test_validate_form_rejects_empty_prescription_name() -> None:
     with pytest.raises(ProtocolFormError) as excinfo:
-        validate_form(
-            _form(prescriptions=[ProtocolPrescription(kind="procedure", name="  ")])
-        )
+        validate_form(_form(prescriptions=[ProtocolPrescription(kind="procedure", name="  ")]))
 
     assert excinfo.value.field == "prescriptions[0].name"
 

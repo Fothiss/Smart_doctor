@@ -4,7 +4,7 @@ from dataclasses import replace
 from itertools import pairwise
 from uuid import uuid4
 
-from app.services.chunking import (
+from app.domain.chunking import (
     ChunkingParams,
     blocks_from_paragraphs,
     build_chunks,
@@ -14,7 +14,7 @@ from app.services.chunking import (
     sections_from_blocks,
     split_sentences,
 )
-from app.services.pdf_text import Line, PageText
+from app.domain.pdf import Line, PageText
 
 GUIDELINE_ID = uuid4()
 LINE_GAP = 16.0
@@ -50,9 +50,7 @@ def _sequential(
     *texts: str, page: int = 1, start: float = 700.0, step: float = LINE_GAP
 ) -> PageText:
     """Страница, где строки идут подряд с одинаковым интервалом."""
-    lines = [
-        _line(text, page=page, top=start - index * step) for index, text in enumerate(texts)
-    ]
+    lines = [_line(text, page=page, top=start - index * step) for index, text in enumerate(texts)]
     return _page(page, lines)
 
 

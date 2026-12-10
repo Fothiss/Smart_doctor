@@ -11,9 +11,9 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.clients.embeddings import EmbeddingResult
-from app.clients.llm import ModelRole
-from app.clients.vector_store import ScoredChunk, VectorStoreError
+from app.infrastructure.embeddings import EmbeddingResult
+from app.infrastructure.llm import ModelRole
+from app.infrastructure.vector_store import ScoredChunk, VectorStoreError
 
 TOKENS_PER_TEXT = 7
 """Столько «токенов» фейковый эмбеддер приписывает каждому тексту."""
@@ -44,20 +44,21 @@ class FakeEmbedder:
         digest = sha1(text.encode("utf-8")).digest()
         return [round(digest[index % len(digest)] / 255, 4) for index in range(self._dimension)]
 
-    def encode_documents(self, texts: Sequence[str]) -> EmbeddingResult:
+    async def encode_documents(self, texts: Sequence[str]) -> EmbeddingResult:
         """Кодировать документы, запомнить вызов и накопить «токены»."""
         self.document_calls.append(list(texts))
         tokens = TOKENS_PER_TEXT * len(texts)
         self.tokens_spent += tokens
-        return EmbeddingResult(
-            vectors=[self._vector(text) for text in texts], tokens=tokens
-        )
+        return EmbeddingResult(vectors=[self._vector(text) for text in texts], tokens=tokens)
 
-    def encode_query(self, text: str) -> list[float]:
+    async def encode_query(self, text: str) -> list[float]:
         """Кодировать запрос и запомнить вызов."""
         self.query_calls.append(text)
         self.tokens_spent += TOKENS_PER_TEXT
         return self._vector(text)
+
+    async def aclose(self) -> None:
+        """Освобождать нечего: клиента нет."""
 
 
 class FakeChunkStore:
@@ -67,7 +68,7 @@ class FakeChunkStore:
         self.deleted: list[UUID] = []
         self._fail = fail
 
-    def delete_guideline(self, guideline_id: UUID) -> None:
+    async def delete_guideline(self, guideline_id: UUID) -> None:
         """Запомнить удаление или отказать, если хранилище «недоступно»."""
         if self._fail:
             raise VectorStoreError("vector store is unavailable")
@@ -81,7 +82,7 @@ class FakeSearchStore:
         self.results = list(results)
         self.calls: list[tuple[list[UUID], int]] = []
 
-    def search(
+    async def search(
         self, vector: Sequence[float], guideline_ids: Sequence[UUID], limit: int
     ) -> list["ScoredChunk"]:
         """Запомнить аргументы поиска и вернуть ближайшие результаты."""

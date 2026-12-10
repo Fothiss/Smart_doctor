@@ -1,10 +1,4 @@
-"""Настройки доступа к GigaChat API чата.
-
-Ключ авторизации, scope, адрес, TLS и повторы нужны чату (``app/config/llm.py``);
-эмбеддинги работают с cloud.ru и этих полей не используют. Поля остаются плоскими и с
-префиксом ``gigachat_``: публичные свойства настроек чата
-(``settings.llm.gigachat_token``) не меняются.
-"""
+"""Настройки доступа к GigaChat API чата."""
 
 from pathlib import Path
 
@@ -14,16 +8,7 @@ from app.config.base_settings import BACKEND_DIR, BaseEnvSettings
 
 
 class GigaChatSettings(BaseEnvSettings):
-    """Учётные данные GigaChat и параметры транспорта.
-
-    ``GIGACHAT_TOKEN`` — ключ авторизации из кабинета Studio: SDK обменивает его на
-    access token и продлевает самостоятельно, поэтому в конфигурации только он. Ключ
-    объявлен ``SecretStr``: не попадает в ``repr`` и логи.
-
-    Проверка TLS по умолчанию выключена: сертификат НУЦ Минцифры ставится не всегда, а
-    без него клиент падает на первом запросе. Для боевого режима включается
-    ``GIGACHAT_VERIFY_SSL_CERTS=true`` вместе с путём к корневому сертификату.
-    """
+    """Учётные данные GigaChat и параметры транспорта."""
 
     gigachat_token: SecretStr | None = Field(
         default=None,
@@ -80,7 +65,5 @@ class GigaChatSettings(BaseEnvSettings):
     def ca_bundle_path(self) -> str | None:
         """Путь к сертификату строкой — в таком виде его ждёт клиент GigaChat."""
         return (
-            str(self.gigachat_ca_bundle_file)
-            if self.gigachat_ca_bundle_file is not None
-            else None
+            str(self.gigachat_ca_bundle_file) if self.gigachat_ca_bundle_file is not None else None
         )

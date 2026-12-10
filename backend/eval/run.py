@@ -25,15 +25,16 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.clients.embeddings import Embedder, build_embedder
-from app.clients.llm import LLMClient, ModelRole, build_llm_client
-from app.clients.vector_store import ChunkVectorStore
+from app.application.prompts.rewrite import REWRITE_SYSTEM, SearchQuery, render_human
+from app.application.query_rewrite import accept
+from app.application.retrieval import fit_budget
+from app.application.schemas.chat import ChatMessage
 from app.config import get_settings
-from app.schemas.chat import ChatMessage
-from app.services.citations import normalize_for_match
-from app.services.prompts.rewrite import REWRITE_SYSTEM, SearchQuery, render_human
-from app.services.query_rewrite import accept
-from app.services.retrieval import fit_budget
+from app.domain.citations import normalize_for_match
+from app.domain.ports import Embedder, LLMClient, ModelRole
+from app.infrastructure.embeddings import build_embedder
+from app.infrastructure.llm import build_llm_client
+from app.infrastructure.vector_store import ChunkVectorStore
 
 EVAL_DIR = Path(__file__).resolve().parent
 CASES_PATH = EVAL_DIR / "cases.toml"
@@ -214,9 +215,7 @@ def validate_input(cases: list[Case]) -> list[str]:
         for expectation in case.expect_expression:
             forms = alternatives(expectation)
             if not any(normalize_for_match(form) in source for form in forms):
-                problems.append(
-                    f"{case.id}: {expectation!r} is not in the question or history"
-                )
+                problems.append(f"{case.id}: {expectation!r} is not in the question or history")
     return problems
 
 
@@ -311,10 +310,8 @@ async def run_case(
     rewrite_ms = int((time.perf_counter() - started) * 1000)
 
     started = time.perf_counter()
-    vector = await asyncio.to_thread(embedder.encode_query, rewritten.expression)
-    found = await asyncio.to_thread(
-        store.search, vector, [guideline_id], max(top_k, SEARCH_LIMIT)
-    )
+    vector = await embedder.encode_query(rewritten.expression)
+    found = await store.search(vector, [guideline_id], max(top_k, SEARCH_LIMIT))
     kept = fit_budget(found, max_context_chars)
     search_ms = int((time.perf_counter() - started) * 1000)
 
@@ -456,22 +453,19 @@ async def replay(name: str, *, top_k: int, max_context_chars: int) -> None:
     expected_by_id = {case.id: case.expect_chunk_ids for case in cases}
     settings = get_settings()
     embedder = build_embedder(settings.embedding)
-    store = ChunkVectorStore.build(settings.database, settings.embedding.dimension)
+    store = await ChunkVectorStore.build(settings.database, settings.embedding.dimension)
     hits = total = 0
     mrrs: list[float] = []
     recalls: dict[int, list[float]] = {k: [] for k in RECALL_KS}
     try:
-        await asyncio.to_thread(embedder.encode_query, "прогрев модели эмбеддингов")
+        await embedder.encode_query("прогрев модели эмбеддингов")
         for case in report["cases"]:
             if case["l1"] is None:
                 continue
             total += 1
-            vector = await asyncio.to_thread(embedder.encode_query, case["expression"])
-            found = await asyncio.to_thread(
-                store.search,
-                vector,
-                [UUID(report["guideline_id"])],
-                max(top_k, SEARCH_LIMIT),
+            vector = await embedder.encode_query(case["expression"])
+            found = await store.search(
+                vector, [UUID(report["guideline_id"])], max(top_k, SEARCH_LIMIT)
             )
             found_ids = [str(item.chunk.chunk_id) for item in found]
             kept = {str(item.chunk.chunk_id) for item in fit_budget(found, max_context_chars)}
@@ -488,9 +482,7 @@ async def replay(name: str, *, top_k: int, max_context_chars: int) -> None:
         store.close()
     mean = _mean
     grid = ", ".join(f"@{k} {mean(recalls[k]):.2f}" for k in RECALL_KS)
-    print(
-        f"Replay {name} @ top_k={top_k}: hit {hits}/{total}, MRR {mean(mrrs):.3f}, recall {grid}"
-    )
+    print(f"Replay {name} @ top_k={top_k}: hit {hits}/{total}, MRR {mean(mrrs):.3f}, recall {grid}")
 
 
 async def main() -> None:
@@ -526,9 +518,7 @@ async def main() -> None:
             args.replay,
             top_k=replay_settings.top_k if args.top_k is None else args.top_k,
             max_context_chars=(
-                replay_settings.max_context_chars
-                if args.max_context is None
-                else args.max_context
+                replay_settings.max_context_chars if args.max_context is None else args.max_context
             ),
         )
         return
@@ -570,16 +560,14 @@ async def main() -> None:
     settings = get_settings()
     chat = settings.chat
     top_k = chat.top_k if args.top_k is None else args.top_k
-    max_context_chars = (
-        chat.max_context_chars if args.max_context is None else args.max_context
-    )
+    max_context_chars = chat.max_context_chars if args.max_context is None else args.max_context
     llm = build_llm_client(settings.llm)
     embedder = build_embedder(settings.embedding)
-    store = ChunkVectorStore.build(settings.database, settings.embedding.dimension)
+    store = await ChunkVectorStore.build(settings.database, settings.embedding.dimension)
     try:
         # Прогрев: первый вызов эмбеддера поднимает веса и инициализирует устройство.
         # Без него длительность первого кейса — это загрузка модели, а не поиск.
-        await asyncio.to_thread(embedder.encode_query, "прогрев модели эмбеддингов")
+        await embedder.encode_query("прогрев модели эмбеддингов")
         results = [
             await run_case(
                 case,

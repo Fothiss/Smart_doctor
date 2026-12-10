@@ -6,14 +6,14 @@ import pytest
 from gigachat.exceptions import AuthenticationError, GigaChatException, UnprocessableEntityError
 from pydantic import BaseModel
 
-from app.clients.llm import (
+from app.config import LLMSettings, StructuredMethod
+from app.infrastructure.llm import (
     GigaChatClient,
     LLMAuthError,
     LLMError,
     ModelRole,
     build_llm_client,
 )
-from app.config import LLMSettings, StructuredMethod
 
 URL = "https://api.giga.chat/v1/chat/completions"
 
