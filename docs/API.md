@@ -681,11 +681,15 @@ Ingestion асинхронный: загрузка → извлечение те
 
 ## Чат по клинрекам
 
+Диалог живёт в треде: сервер хранит ходы в PostgreSQL (чекпоинтер LangGraph) и связывает их
+идентификатором треда. Клиент передаёт `thread_id`, а не историю сообщений; новый тред создаётся,
+если идентификатор не указан. На переписывание поискового запроса влияют последние
+`CHAT_HISTORY_WINDOW` сообщений треда.
+
 ### ✅ `POST /api/chat/ask`
 
 Вопрос врача по выбранным клинрекам. Ответ строится только по фрагментам выбранных
-документов, каждый факт помечен ссылкой на фрагмент. Лента диалога не хранится: каждая
-реплика — отдельный запрос, история влияет только на поисковый запрос.
+документов, каждый факт помечен ссылкой на фрагмент.
 
 **Вход** — `application/json`, схема `ChatAskRequest`
 
@@ -693,10 +697,7 @@ Ingestion асинхронный: загрузка → извлечение те
 {
   "guideline_ids": ["7434ecc7-58ec-4925-9b93-cb4d507646ca"],
   "question": "А если ещё и диабет, до какого давления снижать?",
-  "history": [
-    { "role": "user", "text": "До какого давления снижать пациенту 60 лет?" },
-    { "role": "assistant", "text": "Снижать до 140/90 [1].", "citations": [{ "chunk_id": "4f1d6e2a-…" }] }
-  ]
+  "thread_id": "1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa"
 }
 ```
 
@@ -705,8 +706,8 @@ Ingestion асинхронный: загрузка → извлечение те
 - `guideline_ids` (`list[UUID]`) — документы, по которым разрешено искать; дубли снимаются,
   больше `CHAT_MAX_GUIDELINES` — отказ
 - `question` (`str`) — вопрос целиком, до 2000 символов
-- `history` (`list[ChatMessage]`) — лента; прошлые цитаты не используются, на поисковый
-  запрос влияют последние `CHAT_HISTORY_WINDOW` сообщений
+- `thread_id` (`UUID | null`) — тред диалога; пусто — сервер начинает новый и возвращает
+  его идентификатор в ответе. Неизвестный идентификатор — `404`, а не новый тред
 
 **Выход `200 OK`** — `ChatAnswer`
 
@@ -729,7 +730,8 @@ Ingestion асинхронный: загрузка → извлечение те
   "search": { "expression": "целевой уровень АД у пациента 60 лет с диабетом", "rewritten": true, "constraints_lost": 0 },
   "searched_guidelines": [
     { "guideline_id": "7434ecc7-58ec-4925-9b93-cb4d507646ca", "title": "Гипертензия", "version": 1 }
-  ]
+  ],
+  "thread_id": "1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa"
 }
 ```
 
@@ -742,8 +744,9 @@ Ingestion асинхронный: загрузка → извлечение те
 - `search` (`SearchInfo`) — запрос, ушедший в поиск, признак переписывания и число
   потерянных условий
 - `searched_guidelines` (`list[ChatGuidelineRef]`) — документы, по которым шёл поиск
+- `thread_id` (`UUID`) — тред, к которому относится ответ; передаётся в следующем вопросе
 
-**Отказ по существу вопроса** — тот же `200 OK`:
+**Отказ по существу вопроса** — тот же `200 OK`, и отказ тоже сохраняется в треде как ход:
 
 ```json
 {
@@ -751,7 +754,8 @@ Ingestion асинхронный: загрузка → извлечение те
   "answer": null,
   "citations": [],
   "search": { "expression": "доза аллопуринола при подагре", "rewritten": true, "constraints_lost": 0 },
-  "searched_guidelines": [{ "guideline_id": "7434ecc7-…", "title": "Гипертензия", "version": 1 }]
+  "searched_guidelines": [{ "guideline_id": "7434ecc7-…", "title": "Гипертензия", "version": 1 }],
+  "thread_id": "1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa"
 }
 ```
 
@@ -761,12 +765,37 @@ Ingestion асинхронный: загрузка → извлечение те
 **Ошибки**
 
 - `400` — пустой вопрос, не выбран ни один документ, документов больше предела
-- `404` — клинрек не найден
+- `404` — клинрек не найден или треда нет
 - `409` — клинрек не в статусе `ready`
 - `502` — LLM недоступна, отказала или ответ не соответствует схеме
-- `503` — векторное хранилище недоступно
+- `503` — векторное хранилище или хранилище тредов недоступно
 
-Реализация: [app/api/routers/chat.py](app/api/routers/chat.py), [app/application/chat.py](app/application/chat.py), [app/application/schemas/chat.py](app/application/schemas/chat.py).
+### ✅ `GET /api/chat/threads/{thread_id}`
+
+Лента треда: интерфейс восстанавливает разговор после перезагрузки страницы.
+
+**Вход** — нет, только `thread_id` в адресе.
+
+**Выход `200 OK`** — `ChatThread`
+
+```json
+{
+  "thread_id": "1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa",
+  "turns": [
+    {
+      "question": "До какого давления снижать пациенту 60 лет?",
+      "answer": { "status": "answered", "answer": "Снижать до 140/90 [1].", "...": "остальные поля ChatAnswer" }
+    }
+  ]
+}
+```
+
+**Ошибки**
+
+- `404` — треда нет
+- `503` — хранилище тредов недоступно
+
+Реализация: [app/api/routers/chat.py](app/api/routers/chat.py), [app/application/chat.py](app/application/chat.py), [app/application/chat_graph.py](app/application/chat_graph.py), [app/application/schemas/chat.py](app/application/schemas/chat.py).
 
 ---
 
@@ -775,7 +804,7 @@ Ingestion асинхронный: загрузка → извлечение те
 - `HealthResponse` — ответ `/health`
 - `Guideline`, `GuidelineStatus` — клинрек и его состояние в ingestion
 - `Chunk` — фрагмент клинрека для цитаты и подсветки
-- `ChatAskRequest`, `ChatAnswer`, `Citation`, `SearchInfo`, `ChatGuidelineRef`, `ChatMessage` — чат по клинрекам
+- `ChatAskRequest`, `ChatAnswer`, `ChatTurn`, `ChatThread`, `Citation`, `SearchInfo`, `ChatGuidelineRef` — чат по клинрекам
 - `ProtocolDraftRequest`, `ProtocolDraftResponse`, `ProtocolGuidelineRef` — валидация черновика
 - `ProtocolForm`, `IcdDiagnosis`, `ProtocolPrescription` — форма протокола и её части
 - `ProtocolCreate`, `Protocol` — создание и хранение протокола (план)

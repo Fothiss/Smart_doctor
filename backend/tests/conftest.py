@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import pytest
-from fakes import FakeEmbedder
+from fakes import FakeEmbedder, FakeThreadStore
 from qdrant_client import AsyncQdrantClient
 
 from app.application.guidelines import GuidelineService
@@ -16,6 +16,7 @@ from app.config import (
     LLMSettings,
     QdrantMode,
     Settings,
+    TracingSettings,
 )
 from app.infrastructure.vector_store import ChunkVectorStore
 
@@ -80,12 +81,21 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         backend=BackendSettings(storage_dir=tmp_path / "storage", max_upload_size_mb=5),
         database=DatabaseSettings(
-            qdrant_mode=QdrantMode.LOCAL, qdrant_local_path=tmp_path / "qdrant"
+            database_url=None,
+            qdrant_mode=QdrantMode.LOCAL,
+            qdrant_local_path=tmp_path / "qdrant",
         ),
         llm=LLMSettings(),
         chat=ChatSettings(),
         embedding=EmbeddingSettings(dimension=FAKE_DIMENSION),
+        tracing=TracingSettings(),
     )
+
+
+@pytest.fixture
+def thread_store() -> FakeThreadStore:
+    """Хранилище тредов в памяти: настоящий PostgreSQL тестам не нужен."""
+    return FakeThreadStore()
 
 
 @pytest.fixture

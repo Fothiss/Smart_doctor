@@ -2,11 +2,30 @@
 
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from app.domain.ports import Embedder, ScoredChunk, VectorStore
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """Выдача поиска: фрагменты после бюджета и счётчики до него."""
+
+    items: list[ScoredChunk]
+    found: int
+    kept: int
+
+
+class Searcher(Protocol):
+    """Что нужно графу чата от поиска: выдача вместе со счётчиками."""
+
+    async def search(self, expression: str, guideline_ids: Sequence[UUID]) -> SearchResult:
+        """Найти фрагменты под поисковый тезис."""
+        ...
 
 
 class RetrievalService:
@@ -26,15 +45,16 @@ class RetrievalService:
         self._max_context_chars = max_context_chars
         self._min_score = min_score
 
-    async def search(self, query: str, guideline_ids: Sequence[UUID]) -> list[ScoredChunk]:
+    async def search(self, expression: str, guideline_ids: Sequence[UUID]) -> SearchResult:
         """Найти фрагменты под запрос."""
         if not guideline_ids:
-            return []
-        vector = await self._embedder.encode_query(query)
+            return SearchResult(items=[], found=0, kept=0)
+        vector = await self._embedder.encode_query(expression)
         found = await self._store.search(vector, list(guideline_ids), self._top_k)
         if self._min_score > 0:
             found = [item for item in found if item.score >= self._min_score]
-        return fit_budget(found, self._max_context_chars)
+        selected = fit_budget(found, self._max_context_chars)
+        return SearchResult(items=selected, found=len(found), kept=len(selected))
 
 
 def fit_budget(items: Sequence[ScoredChunk], max_chars: int) -> list[ScoredChunk]:

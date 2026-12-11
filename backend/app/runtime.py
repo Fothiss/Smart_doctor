@@ -3,6 +3,8 @@
 import logging
 from uuid import UUID
 
+from app.application.chat import ChatService
+from app.application.chat_graph import ChatGraph
 from app.application.guidelines import GuidelineService
 from app.application.indexing import (
     GuidelineIndexer,
@@ -10,12 +12,16 @@ from app.application.indexing import (
     reconcile_interrupted,
     reconcile_stale_model,
 )
+from app.application.query_rewrite import QueryRewriter
+from app.application.retrieval import RetrievalService
 from app.config import Settings
 from app.domain.chunking import ChunkingParams
 from app.domain.ports import Embedder, LLMClient, VectorStore
+from app.infrastructure.checkpoint import PostgresThreadStore, build_thread_store
 from app.infrastructure.embeddings import build_embedder
 from app.infrastructure.llm import build_llm_client
 from app.infrastructure.pdf_text import PdfplumberReader
+from app.infrastructure.tracing import TracedRetrieval
 from app.infrastructure.vector_store import ChunkVectorStore, VectorStoreError
 
 logger = logging.getLogger(__name__)
@@ -30,6 +36,7 @@ class Runtime:
         embedder: Embedder | None = None,
         store: VectorStore | None = None,
         llm: LLMClient | None = None,
+        thread_store: PostgresThreadStore | None = None,
     ) -> None:
         self.settings = settings
         self.guidelines = GuidelineService(
@@ -40,6 +47,8 @@ class Runtime:
         self._store = store
         self._indexer: GuidelineIndexer | None = None
         self._llm = llm
+        self._thread_store = thread_store
+        self._chat: ChatService | None = None
 
     @property
     def embedder(self) -> Embedder:
@@ -62,6 +71,33 @@ class Runtime:
         if self._llm is None:
             self._llm = build_llm_client(self.settings.llm)
         return self._llm
+
+    async def thread_store(self) -> PostgresThreadStore:
+        """Хранилище тредов: открывается при первом вопросе, а не на старте."""
+        if self._thread_store is None:
+            self._thread_store = await build_thread_store(self.settings.database)
+        return self._thread_store
+
+    async def chat_service(self) -> ChatService:
+        """Сервис чата: граф с чекпоинтером собирается один раз на процесс."""
+        if self._chat is None:
+            chat = self.settings.chat
+            retrieval = RetrievalService(
+                self.embedder,
+                await self.store(),
+                top_k=chat.top_k,
+                max_context_chars=chat.max_context_chars,
+                min_score=chat.min_score,
+            )
+            graph = ChatGraph(
+                guidelines=self.guidelines,
+                rewriter=QueryRewriter(self.llm, window=chat.history_window),
+                retrieval=TracedRetrieval(retrieval),
+                llm=self.llm,
+                settings=chat,
+            ).compile((await self.thread_store()).saver)
+            self._chat = ChatService(graph)
+        return self._chat
 
     @property
     def indexer(self) -> GuidelineIndexer:
@@ -105,7 +141,11 @@ class Runtime:
         self.guidelines.delete(guideline_id)
 
     async def close(self) -> None:
-        """Освободить векторное хранилище и клиенты, если они открывались."""
+        """Освободить векторное хранилище, треды и клиенты, если они открывались."""
+        self._chat = None
+        if self._thread_store is not None:
+            await self._thread_store.close()
+            self._thread_store = None
         if self._store is not None:
             try:
                 await self._store.close()

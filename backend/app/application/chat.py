@@ -1,163 +1,53 @@
-"""Чат по выбранным клинрекам."""
+"""Чат по выбранным клинрекам: ход диалога в треде и ответ по фрагментам."""
 
 import logging
-from collections.abc import Sequence
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from app.application.guidelines import GuidelineService
-from app.application.prompts.chat import CHAT_SYSTEM, render_human
-from app.application.query_rewrite import QueryRewriter
-from app.application.retrieval import RetrievalService
-from app.application.schemas.chat import (
-    ChatAnswer,
-    ChatAskRequest,
-    ChatGuidelineRef,
-    ChatMessage,
-    ChatStatus,
-    SearchInfo,
-)
-from app.config.chat import ChatSettings
-from app.domain.chat import ContextFragment, LlmAnswer
-from app.domain.citations import drop_unsupported_markers, resolve_citations
-from app.domain.errors import (
-    ChatGuidelineNotFoundError,
-    ChatGuidelineNotReadyError,
-    ChatRequestError,
-    GuidelineNotFoundError,
-)
-from app.domain.guideline import Guideline, GuidelineStatus
-from app.domain.ports import LLMClient, ModelRole
+from langgraph.graph.state import CompiledStateGraph
+
+from app.application.schemas.chat import ChatAnswer, ChatAskRequest, ChatThread, ChatTurn
+from app.domain.errors import ChatThreadNotFoundError
 
 logger = logging.getLogger(__name__)
-QUESTION_MAX_CHARS = 2000
 
 
 class ChatService:
-    """Вопрос врача к выбранным клинрекам."""
+    """Вопрос врача к выбранным клинрекам и лента треда."""
 
-    def __init__(
-        self,
-        guidelines: GuidelineService,
-        retrieval: RetrievalService,
-        rewriter: QueryRewriter,
-        llm: LLMClient,
-        settings: ChatSettings,
-    ) -> None:
-        self._guidelines = guidelines
-        self._retrieval = retrieval
-        self._rewriter = rewriter
-        self._llm = llm
-        self._settings = settings
+    def __init__(self, graph: CompiledStateGraph) -> None:
+        self._graph = graph
 
     async def ask(self, request: ChatAskRequest) -> ChatAnswer:
-        """Ответить на вопрос по выбранным клинрекам."""
-        question = _require_question(request.question)
-        guidelines = self._resolve_guidelines(request.guideline_ids)
-
-        rewritten = await self._rewriter.rewrite(question, _history(request.history))
-        titles = {guideline.guideline_id: guideline.title for guideline in guidelines}
-        found = await self._retrieval.search(
-            rewritten.expression, [guideline.guideline_id for guideline in guidelines]
+        """Ответить на вопрос в треде; новый тред создаётся, если идентификатора нет."""
+        thread_id = request.thread_id or uuid4()
+        if request.thread_id is not None and not await self._exists(thread_id):
+            raise ChatThreadNotFoundError(thread_id)
+        state = await self._graph.ainvoke(
+            {
+                "thread_id": str(thread_id),
+                "question": request.question,
+                "guideline_ids": [str(item) for item in request.guideline_ids],
+            },
+            _config(thread_id),
         )
-        fragments = [
-            ContextFragment(
-                n=index + 1,
-                chunk=item.chunk,
-                guideline_title=titles[item.chunk.guideline_id],
-            )
-            for index, item in enumerate(found)
+        return ChatAnswer.model_validate(state["reply"])
+
+    async def thread(self, thread_id: UUID) -> ChatThread:
+        """Отдать ленту треда: интерфейс восстанавливает разговор после перезагрузки."""
+        if not await self._exists(thread_id):
+            raise ChatThreadNotFoundError(thread_id)
+        snapshot = await self._graph.aget_state(_config(thread_id))
+        turns = [
+            ChatTurn.model_validate(item) for item in (snapshot.values.get("turns") or [])
         ]
-        search_info = SearchInfo(
-            expression=rewritten.expression,
-            rewritten=rewritten.rewritten,
-            constraints_lost=rewritten.constraints_lost,
-        )
-        searched = _searched_guidelines(guidelines)
+        return ChatThread(thread_id=thread_id, turns=turns)
 
-        logger.info(
-            "Chat question: guidelines=%d fragments=%d rewritten=%s",
-            len(guidelines),
-            len(fragments),
-            rewritten.rewritten,
-        )
-
-        if not fragments:
-            return _not_found(search_info, searched)
-
-        parsed: LlmAnswer = await self._llm.structured(
-            CHAT_SYSTEM, render_human(question, fragments), LlmAnswer, role=ModelRole.ANSWER
-        )
-        citations = resolve_citations(parsed, fragments)
-        if not citations:
-            logger.info("Chat answer rejected: no confirmed citations")
-            return _not_found(search_info, searched)
-
-        answer = drop_unsupported_markers(parsed.answer, {citation.n for citation in citations})
-        if answer == "":
-            logger.info("Chat answer rejected: empty text after marker cleanup")
-            return _not_found(search_info, searched)
-
-        return ChatAnswer(
-            status=ChatStatus.ANSWERED,
-            answer=answer,
-            citations=citations,
-            search=search_info,
-            searched_guidelines=searched,
-        )
-
-    def _resolve_guidelines(self, raw_ids: Sequence[UUID]) -> list[Guideline]:
-        """Проверить выбранные документы и вернуть их метаданные."""
-        ids = list(dict.fromkeys(raw_ids))
-        if not ids:
-            raise ChatRequestError("at least one guideline is required")
-        if len(ids) > self._settings.max_guidelines:
-            raise ChatRequestError(
-                f"more than {self._settings.max_guidelines} guidelines are not supported"
-            )
-
-        resolved: list[Guideline] = []
-        for guideline_id in ids:
-            try:
-                guideline = self._guidelines.get(guideline_id)
-            except GuidelineNotFoundError as exc:
-                raise ChatGuidelineNotFoundError(guideline_id) from exc
-            if guideline.status is not GuidelineStatus.READY:
-                raise ChatGuidelineNotReadyError(guideline)
-            resolved.append(guideline)
-        return resolved
+    async def _exists(self, thread_id: UUID) -> bool:
+        """Начат ли тред: состояние появляется, как только граф записал первый ход."""
+        snapshot = await self._graph.aget_state(_config(thread_id))
+        return bool(snapshot.values.get("thread_id"))
 
 
-def _require_question(raw: str) -> str:
-    """Потребовать непустой вопрос в пределах длины."""
-    question = (raw or "").strip()
-    if not question:
-        raise ChatRequestError("question is required")
-    if len(question) > QUESTION_MAX_CHARS:
-        raise ChatRequestError(f"question is longer than {QUESTION_MAX_CHARS} characters")
-    return question
-
-
-def _history(messages: Sequence[ChatMessage]) -> list[ChatMessage]:
-    """Лента как есть: окно отсекает переписывание, ему виднее."""
-    return list(messages)
-
-
-def _searched_guidelines(guidelines: Sequence[Guideline]) -> list[ChatGuidelineRef]:
-    """Документы, по которым выполнялся поиск."""
-    return [
-        ChatGuidelineRef(
-            guideline_id=guideline.guideline_id, title=guideline.title, version=guideline.version
-        )
-        for guideline in guidelines
-    ]
-
-
-def _not_found(search: SearchInfo, searched: Sequence[ChatGuidelineRef]) -> ChatAnswer:
-    """Отказ по существу вопроса: ответа в документах нет."""
-    return ChatAnswer(
-        status=ChatStatus.NOT_FOUND,
-        answer=None,
-        citations=[],
-        search=search,
-        searched_guidelines=list(searched),
-    )
+def _config(thread_id: UUID) -> dict[str, dict[str, str]]:
+    """Конфигурация запуска: состояние привязано к треду."""
+    return {"configurable": {"thread_id": str(thread_id)}}

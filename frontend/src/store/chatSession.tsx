@@ -1,10 +1,9 @@
 /**
- * Сессия чата живёт в памяти приложения.
+ * Сессия чата: лента в памяти приложения плюс восстановление треда с сервера.
  *
- * Лента должна переживать переходы между разделами, но не перезагрузку страницы: после F5
- * разговор начинается заново. `sessionStorage` для этого не годится — он как раз переживает
- * перезагрузку. Поэтому состояние поднято выше маршрутов: экран чата размонтируется, а
- * провайдер остаётся.
+ * Лента переживает переходы между разделами без перезагрузки, а после перезагрузки
+ * восстанавливается из сервера по идентификатору треда. Поэтому состояние поднято выше
+ * маршрутов: экран чата размонтируется, а провайдер остаётся.
  */
 
 import {
@@ -23,6 +22,8 @@ export type ChatSession = {
   /** Черновик вопроса: переход в библиотеку не должен стирать набранное. */
   draft: string
   append: (entry: ChatEntry) => void
+  /** Заменить ленту восстановленными ходами треда. */
+  replace: (entries: ChatEntry[]) => void
   setDraft: (value: string) => void
   reset: () => void
 }
@@ -37,14 +38,18 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     setEntries((current) => [...current, entry])
   }, [])
 
+  const replace = useCallback((next: ChatEntry[]) => {
+    setEntries(next)
+  }, [])
+
   const reset = useCallback(() => {
     setEntries([])
     setDraft('')
   }, [])
 
   const value = useMemo<ChatSession>(
-    () => ({ entries, draft, append, setDraft, reset }),
-    [entries, draft, append, reset],
+    () => ({ entries, draft, append, replace, setDraft, reset }),
+    [entries, draft, append, replace, reset],
   )
 
   return <ChatSessionContext.Provider value={value}>{children}</ChatSessionContext.Provider>

@@ -479,7 +479,7 @@ async def replay(name: str, *, top_k: int, max_context_chars: int) -> None:
             else:
                 print(f"  miss {case['id']}")
     finally:
-        store.close()
+        await store.close()
     mean = _mean
     grid = ", ".join(f"@{k} {mean(recalls[k]):.2f}" for k in RECALL_KS)
     print(f"Replay {name} @ top_k={top_k}: hit {hits}/{total}, MRR {mean(mrrs):.3f}, recall {grid}")
@@ -582,7 +582,7 @@ async def main() -> None:
             for case in cases
         ]
     finally:
-        store.close()
+        await store.close()
 
     totals = summarize(results)
     print_report(args.name, results, totals)

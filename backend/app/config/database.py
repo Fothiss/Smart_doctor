@@ -61,3 +61,8 @@ class DatabaseSettings(BaseEnvSettings):
         if self.database_url is None:
             raise DatabaseNotConfiguredError("DATABASE_URL is not set")
         return self.database_url
+
+    @property
+    def psycopg_url(self) -> str:
+        """DSN для psycopg: диалект SQLAlchemy в строке подключения psycopg не принимает."""
+        return self.sqlalchemy_url.replace("postgresql+psycopg://", "postgresql://", 1)

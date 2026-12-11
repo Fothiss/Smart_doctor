@@ -33,7 +33,7 @@
           "guidelines"
         ],
         "summary": "Загрузить PDF клинических рекомендаций",
-        "description": "Принять PDF, сохранить в хранилище и вернуть метаданные клинрека.\n\nИндексация запускается после ответа: разбор PDF и эмбеддинги занимают минуты, и\nдержать на них HTTP-запрос нельзя.\n\nПоле ``icd_codes`` объявлено необязательным на уровне FastAPI только ради кода\nответа: отсутствие кодов — это `400` с причиной, а не автоматический `422` от\nвалидации параметров.",
+        "description": "Принять PDF, сохранить в хранилище и вернуть метаданные клинрека.",
         "operationId": "upload_guideline_api_guidelines_post",
         "requestBody": {
           "required": true,
@@ -222,7 +222,7 @@
           "guidelines"
         ],
         "summary": "Удалить клинрек",
-        "description": "Удалить клинрек вместе с оригиналом PDF и его фрагментами.\n\nОбработчик синхронный: удаление чанков в Qdrant блокирующее, и FastAPI выполнит его\nв рабочем потоке, не останавливая цикл событий.",
+        "description": "Удалить клинрек вместе с оригиналом PDF и его фрагментами.",
         "operationId": "delete_guideline_api_guidelines__guideline_id__delete",
         "parameters": [
           {
@@ -334,7 +334,7 @@
           "guidelines"
         ],
         "summary": "Запустить индексацию клинрека",
-        "description": "Поставить клинрек в обработку и запустить индексацию в фоне.\n\nПовтор нужен после отказа: без него клинрек в ``failed`` остаётся необработанным\nнавсегда, и его фрагменты нельзя процитировать.",
+        "description": "Поставить клинрек в обработку и запустить индексацию в фоне.",
         "operationId": "index_guideline_api_guidelines__guideline_id__index_post",
         "parameters": [
           {
@@ -386,7 +386,7 @@
           "chunks"
         ],
         "summary": "Фрагмент клинрека по идентификатору",
-        "description": "Вернуть текст цитаты и прямоугольники её подсветки в оригинале.\n\nОбработчик объявлен синхронным: чтение из векторного хранилища блокирующее, и\nFastAPI выполняет его в рабочем потоке, не останавливая цикл событий.",
+        "description": "Вернуть текст цитаты и прямоугольники её подсветки в оригинале.",
         "operationId": "get_chunk_api_chunks__chunk_id__get",
         "parameters": [
           {
@@ -438,7 +438,7 @@
           "protocols"
         ],
         "summary": "Проверить черновик протокола",
-        "description": "Проверить форму, подтвердить клинрек и вернуть атомарные пункты.\n\nНичего не сохраняет: идентификатора протокола в ответе нет, черновик живёт только в\nинтерфейсе. Это первый шаг проверки — сама проверка на соответствие клинреку появится\nследующим изменением.\n\nОбработчик объявлен синхронным: чтение метаданных клинрека блокирующее, и FastAPI\nвыполнит его в рабочем потоке.",
+        "description": "Проверить форму, подтвердить клинрек и вернуть атомарные пункты.",
         "operationId": "validate_protocol_api_protocols_validate_post",
         "requestBody": {
           "content": {
@@ -489,7 +489,7 @@
           "chat"
         ],
         "summary": "Ответить на вопрос по выбранным клинрекам",
-        "description": "Ответить по фрагментам выбранных клинреков.\n\nОбработчик асинхронный: поиск уходит в рабочий поток внутри сервиса, а вызов модели\nждёт сеть, не занимая цикл событий.",
+        "description": "Ответить по фрагментам выбранных клинреков в треде диалога.",
         "operationId": "ask_api_chat_ask_post",
         "requestBody": {
           "content": {
@@ -516,16 +516,63 @@
             "description": "Пустой вопрос, нет документов или их слишком много"
           },
           "404": {
-            "description": "Клинрек не найден"
+            "description": "Клинрек или тред не найдены"
           },
           "409": {
             "description": "Клинрек не готов отвечать на вопросы"
           },
           "502": {
-            "description": "LLM недоступна или отказала"
+            "description": "Сервис эмбеддингов или LLM недоступен либо отказал"
           },
           "503": {
-            "description": "Векторное хранилище недоступно"
+            "description": "Векторное хранилище или хранилище тредов недоступно"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/threads/{thread_id}": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Отдать ленту треда диалога",
+        "description": "Вернуть сохранённые ходы треда для восстановления разговора.",
+        "operationId": "thread_api_chat_threads__thread_id__get",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatThread"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Тред не найден"
           },
           "422": {
             "description": "Validation Error",
@@ -619,12 +666,19 @@
             },
             "type": "array",
             "title": "Searched Guidelines"
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id",
+            "description": "Тред, к которому относится ответ"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "search"
+          "search",
+          "thread_id"
         ],
         "title": "ChatAnswer",
         "description": "Ответ чата: либо текст со ссылками, либо отказ «не найдено»."
@@ -646,13 +700,18 @@
             "description": "Вопрос целиком, без опоры на историю",
             "default": ""
           },
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/ChatMessage"
-            },
-            "type": "array",
-            "title": "History",
-            "description": "Лента диалога: влияет только на поисковый запрос"
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id",
+            "description": "Тред диалога; пусто — сервер начинает новый и возвращает его идентификатор"
           }
         },
         "type": "object",
@@ -685,39 +744,6 @@
         "title": "ChatGuidelineRef",
         "description": "Документ, по которому шёл поиск."
       },
-      "ChatMessage": {
-        "properties": {
-          "role": {
-            "type": "string",
-            "enum": [
-              "user",
-              "assistant"
-            ],
-            "title": "Role",
-            "description": "Кто написал сообщение"
-          },
-          "text": {
-            "type": "string",
-            "title": "Text",
-            "description": "Текст сообщения"
-          },
-          "citations": {
-            "items": {
-              "$ref": "#/components/schemas/ChunkRef"
-            },
-            "type": "array",
-            "title": "Citations",
-            "description": "Ссылки предыдущего ответа; сервером не используются"
-          }
-        },
-        "type": "object",
-        "required": [
-          "role",
-          "text"
-        ],
-        "title": "ChatMessage",
-        "description": "Сообщение ленты, которое присылает интерфейс."
-      },
       "ChatStatus": {
         "type": "string",
         "enum": [
@@ -726,6 +752,46 @@
         ],
         "title": "ChatStatus",
         "description": "Чем закончился вопрос."
+      },
+      "ChatThread": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "title": "Turns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thread_id"
+        ],
+        "title": "ChatThread",
+        "description": "Лента треда: ходы в порядке добавления."
+      },
+      "ChatTurn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/ChatAnswer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "ChatTurn",
+        "description": "Один ход треда: вопрос врача и ответ на него."
       },
       "Chunk": {
         "properties": {
@@ -822,7 +888,7 @@
           "page"
         ],
         "title": "Chunk",
-        "description": "Фрагмент клинрека: цитата и адрес, по которому её видно в оригинале.\n\nПрямоугольников может быть несколько: чанк режется по смыслу и не обязан\nукладываться в одну страницу, а подсветить его нужно целиком."
+        "description": "Фрагмент клинрека: цитата и адрес, по которому её видно в оригинале."
       },
       "ChunkRect": {
         "properties": {
@@ -861,21 +927,6 @@
         ],
         "title": "ChunkRect",
         "description": "Прямоугольник подсветки на одной странице."
-      },
-      "ChunkRef": {
-        "properties": {
-          "chunk_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Chunk Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "chunk_id"
-        ],
-        "title": "ChunkRef",
-        "description": "Ссылка на фрагмент в предыдущем ответе ассистента.\n\nПринимается ради того, чтобы клиент мог присылать ленту как есть. В контекст\nпрошлые цитаты не попадают: ответ строится только по найденным сейчас фрагментам."
       },
       "Citation": {
         "properties": {
@@ -1067,7 +1118,7 @@
           "created_at"
         ],
         "title": "Guideline",
-        "description": "Метаданные клинрека. Хранятся рядом с PDF в ``meta.json``.\n\nПоля индексации необязательны: манифесты, записанные до её появления, читаются\nкак есть, а статус ``uploaded`` означает, что индексация ещё не запускалась.\n\n``icd_codes`` тоже читается с пустым значением по умолчанию: манифест без кодов\nне должен считаться битым и пропадать из библиотеки. Обязательность кодов — на\nвходе API, а не в модели хранения."
+        "description": "Метаданные клинрека. Хранятся рядом с PDF в ``meta.json``."
       },
       "GuidelineStatus": {
         "type": "string",
@@ -1132,7 +1183,7 @@
           "name"
         ],
         "title": "IcdDiagnosis",
-        "description": "Диагноз протокола: код МКБ-10 и его название.\n\nНазвание вводится руками: справочника МКБ пока нет, поэтому код и название хранятся\nвместе и не выводятся друг из друга."
+        "description": "Диагноз протокола: код МКБ-10 и его название."
       },
       "ProtocolDraftRequest": {
         "properties": {
@@ -1191,7 +1242,7 @@
           "statements"
         ],
         "title": "ProtocolDraftResponse",
-        "description": "Подтверждённый черновик и пункты, которые пойдут в проверку.\n\nОтвет не содержит идентификатора протокола: черновик не сохраняется."
+        "description": "Подтверждённый черновик и пункты, которые пойдут в проверку."
       },
       "ProtocolForm": {
         "properties": {
@@ -1329,7 +1380,7 @@
           "name"
         ],
         "title": "ProtocolPrescription",
-        "description": "Назначение: препарат или процедура.\n\nДозировка, кратность и длительность описывают препарат; для процедуры они запрещены —\nиначе сервер молча принимает бессмысленные данные."
+        "description": "Назначение: препарат или процедура."
       },
       "SearchInfo": {
         "properties": {

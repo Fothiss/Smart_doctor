@@ -9,20 +9,11 @@ from pydantic import BaseModel, Field
 from app.domain.citation import Citation
 
 
-class ChunkRef(BaseModel):
-    """Ссылка на фрагмент в предыдущем ответе ассистента."""
-
-    chunk_id: UUID
-
-
 class ChatMessage(BaseModel):
-    """Сообщение ленты, которое присылает интерфейс."""
+    """Сообщение диалога: вопрос врача или текст ответа."""
 
     role: Literal["user", "assistant"] = Field(description="Кто написал сообщение")
     text: str = Field(description="Текст сообщения")
-    citations: list[ChunkRef] = Field(
-        default_factory=list, description="Ссылки предыдущего ответа; сервером не используются"
-    )
 
 
 class ChatAskRequest(BaseModel):
@@ -32,8 +23,9 @@ class ChatAskRequest(BaseModel):
         default_factory=list, description="Клинреки, по которым разрешено искать"
     )
     question: str = Field(default="", description="Вопрос целиком, без опоры на историю")
-    history: list[ChatMessage] = Field(
-        default_factory=list, description="Лента диалога: влияет только на поисковый запрос"
+    thread_id: UUID | None = Field(
+        default=None,
+        description="Тред диалога; пусто — сервер начинает новый и возвращает его идентификатор",
     )
 
 
@@ -72,3 +64,18 @@ class ChatAnswer(BaseModel):
     )
     search: SearchInfo
     searched_guidelines: list[ChatGuidelineRef] = Field(default_factory=list)
+    thread_id: UUID = Field(description="Тред, к которому относится ответ")
+
+
+class ChatTurn(BaseModel):
+    """Один ход треда: вопрос врача и ответ на него."""
+
+    question: str
+    answer: ChatAnswer
+
+
+class ChatThread(BaseModel):
+    """Лента треда: ходы в порядке добавления."""
+
+    thread_id: UUID
+    turns: list[ChatTurn] = Field(default_factory=list)

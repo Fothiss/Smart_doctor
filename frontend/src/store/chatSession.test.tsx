@@ -11,6 +11,7 @@ const ANSWER: ChatAnswer = {
   citations: [],
   search: { expression: 'тезис', rewritten: true, constraints_lost: 0 },
   searched_guidelines: [],
+  thread_id: '1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa',
 }
 
 afterEach(cleanup)

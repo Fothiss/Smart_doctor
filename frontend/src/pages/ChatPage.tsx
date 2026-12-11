@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-import { askChat } from '../api/chat'
-import { describeError } from '../api/client'
+import { askChat, fetchThread } from '../api/chat'
+import { ApiError, describeError } from '../api/client'
 import { type Guideline, listGuidelines } from '../api/guidelines'
 import { ChatComposer } from '../components/chat/ChatComposer'
 import { ChatEmptyState } from '../components/chat/ChatEmptyState'
@@ -14,8 +14,11 @@ import {
   MAX_DOCS,
   askRequest,
   canAsk,
+  clearThreadId,
   readSelectedDocs,
+  readThreadId,
   writeSelectedDocs,
+  writeThreadId,
 } from '../store/chat'
 import { useChatSession } from '../store/chatSession'
 
@@ -48,14 +51,15 @@ const SUGGESTIONS = [
  *
  * Лента как в обычном чате: вопрос справа, ответ слева с источниками. Выбранные документы
  * живут в адресе, поэтому ссылкой на подборку можно поделиться, а обновление страницы не
- * теряет выбор. Сервер ленту не хранит: каждая реплика самодостаточна.
+ * теряет выбор. Разговор хранится в треде на сервере: после перезагрузки лента приходит
+ * из сохранённых ходов.
  */
 export function ChatPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [guidelines, setGuidelines] = useState<GuidelinesState>({ kind: 'loading' })
   // Лента и черновик живут в сессии приложения: переход в библиотеку их не теряет,
-  // а перезагрузка страницы начинает разговор заново
-  const { entries, draft, append, setDraft, reset } = useChatSession()
+  // а после перезагрузки лента восстанавливается из треда на сервере
+  const { entries, draft, append, replace, setDraft, reset } = useChatSession()
   const [ask, setAsk] = useState<AskState>({ kind: 'idle' })
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -79,6 +83,35 @@ export function ChatPage() {
 
     return () => controller.abort()
   }, [])
+
+  // После перезагрузки лента восстанавливается по треду: сервер помнит разговор
+  useEffect(() => {
+    const threadId = readThreadId()
+    if (threadId === null) {
+      return
+    }
+    const controller = new AbortController()
+
+    void (async () => {
+      try {
+        const thread = await fetchThread(threadId, { signal: controller.signal })
+        if (!controller.signal.aborted) {
+          const turns = thread.turns ?? []
+          replace(turns.map((turn) => ({ question: turn.question, answer: turn.answer })))
+        }
+      } catch (caught) {
+        if (controller.signal.aborted) {
+          return
+        }
+        // Тред мог быть удалён: тогда разговор начинается заново, без ошибки на экране
+        if (caught instanceof ApiError && caught.status === 404) {
+          clearThreadId()
+        }
+      }
+    })()
+
+    return () => controller.abort()
+  }, [replace])
 
   // Новая реплика должна быть видна: лента сама доезжает до конца
   useEffect(() => {
@@ -107,6 +140,7 @@ export function ChatPage() {
 
   function resetChat(): void {
     reset()
+    clearThreadId()
     setAsk({ kind: 'idle' })
   }
 
@@ -117,7 +151,8 @@ export function ChatPage() {
     }
     setAsk({ kind: 'loading' })
     try {
-      const answer = await askChat(askRequest(ids, text, entries))
+      const answer = await askChat(askRequest(ids, text, readThreadId()))
+      writeThreadId(answer.thread_id)
       append({ question: text.trim(), answer })
       setDraft('')
       setAsk({ kind: 'idle' })
