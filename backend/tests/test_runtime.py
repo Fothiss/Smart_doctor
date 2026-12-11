@@ -1,6 +1,10 @@
-"""Проверки рантайма: ленивый клиент LLM и безопасное закрытие."""
+"""Проверки рантайма: ленивые клиенты, треды и безопасное закрытие."""
+
+import pytest
+from fakes import FakeThreadStore
 
 from app.config import Settings
+from app.domain.errors import ChatThreadStoreError
 from app.infrastructure.llm import GigaChatClient
 from app.runtime import Runtime
 
@@ -34,3 +38,24 @@ async def test_close_releases_llm(settings: Settings) -> None:
 
     assert client is not None
     assert runtime._llm is None
+
+
+async def test_thread_store_without_dsn_is_an_error(settings: Settings) -> None:
+    """Без DATABASE_URL треды недоступны, и это явная ошибка домена, а не падение."""
+    runtime = Runtime(settings)
+
+    with pytest.raises(ChatThreadStoreError, match="DATABASE_URL is not set"):
+        await runtime.thread_store()
+
+
+async def test_given_thread_store_is_used_and_closed(settings: Settings) -> None:
+    """Подменённое хранилище тредов не открывается заново и закрывается на остановке."""
+    store = FakeThreadStore()
+    runtime = Runtime(settings, thread_store=store)  # type: ignore[arg-type]
+
+    assert await runtime.thread_store() is store
+
+    await runtime.close()
+
+    assert store.closed is True
+    assert runtime._thread_store is None

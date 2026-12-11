@@ -9,6 +9,7 @@ from hashlib import sha1
 from typing import Any
 from uuid import UUID
 
+from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel
 
 from app.infrastructure.embeddings import EmbeddingResult
@@ -88,6 +89,23 @@ class FakeSearchStore:
         """Запомнить аргументы поиска и вернуть ближайшие результаты."""
         self.calls.append((list(guideline_ids), limit))
         return self.results[:limit]
+
+
+class FakeThreadStore:
+    """Подмена хранилища тредов: чекпоинтер живёт в памяти теста."""
+
+    def __init__(self) -> None:
+        self.saver = InMemorySaver()
+        self.setup_calls = 0
+        self.closed = False
+
+    async def setup(self) -> None:
+        """Запомнить подготовку: таблиц в памяти нет, но вызов важен."""
+        self.setup_calls += 1
+
+    async def close(self) -> None:
+        """Запомнить закрытие."""
+        self.closed = True
 
 
 class FakeLLM:

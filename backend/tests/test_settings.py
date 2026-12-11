@@ -20,9 +20,17 @@ from app.config import (
     QdrantMode,
     Settings,
     StructuredMethod,
+    TracingSettings,
 )
 
-SETTINGS_DOMAINS = (BackendSettings, DatabaseSettings, LLMSettings, ChatSettings, EmbeddingSettings)
+SETTINGS_DOMAINS = (
+    BackendSettings,
+    DatabaseSettings,
+    LLMSettings,
+    ChatSettings,
+    EmbeddingSettings,
+    TracingSettings,
+)
 
 COMPOSE_ONLY_VARS = {
     "POSTGRES_USER",
@@ -179,6 +187,8 @@ def test_database_url_has_no_default(monkeypatch: pytest.MonkeyPatch) -> None:
     assert database.database_url is None
     with pytest.raises(DatabaseNotConfiguredError, match="DATABASE_URL is not set"):
         _ = database.sqlalchemy_url
+    with pytest.raises(DatabaseNotConfiguredError, match="DATABASE_URL is not set"):
+        _ = database.psycopg_url
 
 
 def test_database_url_is_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -186,6 +196,25 @@ def test_database_url_is_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", dsn)
 
     assert DatabaseSettings(_env_file=None).sqlalchemy_url == dsn
+
+
+def test_psycopg_url_drops_sqlalchemy_dialect(monkeypatch: pytest.MonkeyPatch) -> None:
+    """psycopg не принимает диалект SQLAlchemy в строке подключения."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://user:secret@db:5432/smart_doctor")
+
+    database = DatabaseSettings(_env_file=None)
+
+    assert database.psycopg_url == "postgresql://user:secret@db:5432/smart_doctor"
+
+
+def test_plain_dsn_is_not_rewritten(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DSN без диалекта остаётся собой: заменять в нём нечего."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret@db:5432/smart_doctor")
+
+    assert (
+        DatabaseSettings(_env_file=None).psycopg_url
+        == "postgresql://user:secret@db:5432/smart_doctor"
+    )
 
 
 def test_llm_provider_is_validated(monkeypatch: pytest.MonkeyPatch) -> None:

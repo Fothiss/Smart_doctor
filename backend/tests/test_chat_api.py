@@ -1,11 +1,11 @@
-"""Проверки HTTP-контракта чата: коды ответов и форма ответа."""
+"""Проверки HTTP-контракта чата: коды ответов, форма ответа, тред диалога."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from fakes import FakeEmbedder, FakeLLM
+from fakes import FakeEmbedder, FakeLLM, FakeThreadStore
 from fastapi.testclient import TestClient
 
 from app.application.prompts.rewrite import SearchQuery
@@ -20,6 +20,7 @@ from app.main import create_app
 from app.runtime import Runtime
 
 ASK_PATH = "/api/chat/ask"
+THREAD_PATH = "/api/chat/threads/{thread_id}"
 CHUNK_TEXT = "Целевой уровень АД — ниже 140/90 мм рт. ст. При хорошей переносимости — 130/80."
 QUESTION = "до какого давления снижать пациенту 60 лет?"
 
@@ -84,7 +85,7 @@ def _answer() -> LlmAnswer:
 
 
 @pytest.fixture
-def client_factory(settings: Settings, fake_embedder: FakeEmbedder):
+def client_factory(settings: Settings, fake_embedder: FakeEmbedder, thread_store: FakeThreadStore):
     """Собрать клиент приложения с заданным LLM, хранилищем и эмбеддером."""
 
     def build(
@@ -97,6 +98,7 @@ def client_factory(settings: Settings, fake_embedder: FakeEmbedder):
             embedder=embedder or fake_embedder,  # type: ignore[arg-type]
             store=store,  # type: ignore[arg-type]
             llm=llm,  # type: ignore[arg-type]
+            thread_store=thread_store,
         )
         return TestClient(create_app(settings, runtime))
 
@@ -106,7 +108,7 @@ def client_factory(settings: Settings, fake_embedder: FakeEmbedder):
 async def test_answered_response_has_citations(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
-    """Подтверждённая ссылка приходит с адресом фрагмента."""
+    """Подтверждённая ссылка приходит с адресом фрагмента и идентификатором треда."""
     guideline = _manifest(settings)
     chunk = _chunk(guideline.guideline_id)
     await memory_store.upsert([chunk], [[0.1] * 8])
@@ -126,6 +128,7 @@ async def test_answered_response_has_citations(
     assert body["citations"][0]["guideline_version"] == 1
     assert body["searched_guidelines"][0]["title"] == "Гипертензия"
     assert body["search"]["rewritten"] is True
+    assert body["thread_id"]
     assert "text" not in body["citations"][0]
     # Текст чанка не должен утекать наружу ни в каком поле: цитата отдаётся как quote
     assert not _has_key(body, "text")
@@ -220,6 +223,26 @@ async def test_vector_store_failure_is_service_unavailable(
     assert "vector store" in response.json()["detail"]
 
 
+async def test_thread_store_failure_is_service_unavailable(
+    settings: Settings, memory_store: ChunkVectorStore
+) -> None:
+    """Без настроенного PostgreSQL чат отвечает `503`, а не падает на первом вопросе."""
+    runtime = Runtime(
+        settings,
+        embedder=FakeEmbedder(),  # type: ignore[arg-type]
+        store=memory_store,  # type: ignore[arg-type]
+        llm=FakeLLM(),  # type: ignore[arg-type]
+    )
+
+    with TestClient(create_app(settings, runtime)) as client:
+        response = client.post(
+            ASK_PATH, json={"guideline_ids": [str(uuid4())], "question": QUESTION}
+        )
+
+    assert response.status_code == 503
+    assert "thread store" in response.json()["detail"]
+
+
 class _RaisingEmbedder(FakeEmbedder):
     """Эмбеддер, который не может посчитать вектор запроса: проверка ответа `502`."""
 
@@ -267,13 +290,47 @@ async def test_not_found_status_keeps_search_context(
     assert body["searched_guidelines"][0]["guideline_id"] == str(guideline.guideline_id)
 
 
-async def test_history_is_accepted_and_ignored_by_answer(
+async def test_thread_is_restored_with_answers(
     client_factory, settings: Settings, memory_store: ChunkVectorStore
 ) -> None:
-    """Лента принимается в запросе, но ответ строится по текущему вопросу."""
+    """Лента треда возвращается с текстом ответа и подтверждёнными ссылками."""
     guideline = _manifest(settings)
     chunk = _chunk(guideline.guideline_id)
     await memory_store.upsert([chunk], [[0.1] * 8])
+    llm = FakeLLM(_thesis(), _answer())
+
+    with client_factory(llm, memory_store) as client:
+        answer = client.post(
+            ASK_PATH, json={"guideline_ids": [str(guideline.guideline_id)], "question": QUESTION}
+        ).json()
+        feed = client.get(THREAD_PATH.format(thread_id=answer["thread_id"]))
+
+    assert feed.status_code == 200, feed.text
+    body = feed.json()
+    assert body["thread_id"] == answer["thread_id"]
+    assert [turn["question"] for turn in body["turns"]] == [QUESTION]
+    assert body["turns"][0]["answer"]["answer"] == "Снижать до 140/90 [1]."
+    assert body["turns"][0]["answer"]["citations"][0]["chunk_id"] == str(chunk.chunk_id)
+
+
+async def test_unknown_thread_is_not_found(client_factory, memory_store: ChunkVectorStore) -> None:
+    with client_factory(FakeLLM(), memory_store) as client:
+        feed = client.get(THREAD_PATH.format(thread_id=uuid4()))
+        answer = client.post(
+            ASK_PATH,
+            json={"guideline_ids": [str(uuid4())], "question": QUESTION, "thread_id": str(uuid4())},
+        )
+
+    assert feed.status_code == 404
+    assert answer.status_code == 404
+
+
+async def test_history_in_request_is_ignored(
+    client_factory, settings: Settings, memory_store: ChunkVectorStore
+) -> None:
+    """Присланная история не подмешивается в тред: источник правды — сохранённые ходы."""
+    guideline = _manifest(settings)
+    await memory_store.upsert([_chunk(guideline.guideline_id)], [[0.1] * 8])
     llm = FakeLLM(_thesis(), _answer())
 
     with client_factory(llm, memory_store) as client:
@@ -288,6 +345,9 @@ async def test_history_is_accepted_and_ignored_by_answer(
                 ],
             },
         )
+        body = response.json()
+        feed = client.get(THREAD_PATH.format(thread_id=body["thread_id"])).json()
 
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "answered"
+    assert "предыдущий вопрос" not in llm.calls[0][1]
+    assert [turn["question"] for turn in feed["turns"]] == [QUESTION]

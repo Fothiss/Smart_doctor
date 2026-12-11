@@ -49,7 +49,7 @@ async def test_no_guidelines_means_no_search() -> None:
     """Без выбранных документов поиск не выполняется вовсе."""
     store = FakeSearchStore([_scored("текст", 0.9)])
 
-    assert await _service(store).search("вопрос", []) == []
+    assert (await _service(store).search("вопрос", [])).items == []
     assert store.calls == []
 
 
@@ -79,12 +79,15 @@ async def test_single_guideline_is_not_a_special_case() -> None:
 
     found = await _service(store).search("вопрос", [GUIDELINE_ID])
 
-    assert [item.chunk.text for item in found] == ["текст"]
+    assert [item.chunk.text for item in found.items] == ["текст"]
 
 
 async def test_empty_result_stays_empty() -> None:
     """Пустой результат поиска — пустой список, а не ошибка."""
-    assert await _service(FakeSearchStore()).search("вопрос", [GUIDELINE_ID]) == []
+    found = await _service(FakeSearchStore()).search("вопрос", [GUIDELINE_ID])
+
+    assert found.items == []
+    assert found.kept == 0
 
 
 async def test_context_budget_drops_weakest() -> None:
@@ -95,8 +98,9 @@ async def test_context_budget_drops_weakest() -> None:
 
     found = await _service(store, max_context_chars=11000).search("вопрос", [GUIDELINE_ID])
 
-    assert len(found) == 2
-    assert [item.score for item in found] == [0.9, 0.8]
+    assert len(found.items) == 2
+    assert [item.score for item in found.items] == [0.9, 0.8]
+    assert (found.found, found.kept) == (3, 2)
 
 
 async def test_oversized_single_fragment_is_kept() -> None:
@@ -105,7 +109,7 @@ async def test_oversized_single_fragment_is_kept() -> None:
 
     found = await _service(store, max_context_chars=1000).search("вопрос", [GUIDELINE_ID])
 
-    assert len(found) == 1
+    assert len(found.items) == 1
 
 
 async def test_min_score_filters_weak_fragments() -> None:
@@ -114,7 +118,7 @@ async def test_min_score_filters_weak_fragments() -> None:
 
     found = await _service(store, min_score=0.5).search("вопрос", [GUIDELINE_ID])
 
-    assert [item.chunk.text for item in found] == ["сильный"]
+    assert [item.chunk.text for item in found.items] == ["сильный"]
 
 
 def test_fit_budget_keeps_order() -> None:

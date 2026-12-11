@@ -40,13 +40,6 @@ export interface paths {
         /**
          * Загрузить PDF клинических рекомендаций
          * @description Принять PDF, сохранить в хранилище и вернуть метаданные клинрека.
-         *
-         *     Индексация запускается после ответа: разбор PDF и эмбеддинги занимают минуты, и
-         *     держать на них HTTP-запрос нельзя.
-         *
-         *     Поле ``icd_codes`` объявлено необязательным на уровне FastAPI только ради кода
-         *     ответа: отсутствие кодов — это `400` с причиной, а не автоматический `422` от
-         *     валидации параметров.
          */
         post: operations["upload_guideline_api_guidelines_post"];
         delete?: never;
@@ -72,9 +65,6 @@ export interface paths {
         /**
          * Удалить клинрек
          * @description Удалить клинрек вместе с оригиналом PDF и его фрагментами.
-         *
-         *     Обработчик синхронный: удаление чанков в Qdrant блокирующее, и FastAPI выполнит его
-         *     в рабочем потоке, не останавливая цикл событий.
          */
         delete: operations["delete_guideline_api_guidelines__guideline_id__delete"];
         options?: never;
@@ -114,9 +104,6 @@ export interface paths {
         /**
          * Запустить индексацию клинрека
          * @description Поставить клинрек в обработку и запустить индексацию в фоне.
-         *
-         *     Повтор нужен после отказа: без него клинрек в ``failed`` остаётся необработанным
-         *     навсегда, и его фрагменты нельзя процитировать.
          */
         post: operations["index_guideline_api_guidelines__guideline_id__index_post"];
         delete?: never;
@@ -135,9 +122,6 @@ export interface paths {
         /**
          * Фрагмент клинрека по идентификатору
          * @description Вернуть текст цитаты и прямоугольники её подсветки в оригинале.
-         *
-         *     Обработчик объявлен синхронным: чтение из векторного хранилища блокирующее, и
-         *     FastAPI выполняет его в рабочем потоке, не останавливая цикл событий.
          */
         get: operations["get_chunk_api_chunks__chunk_id__get"];
         put?: never;
@@ -160,13 +144,6 @@ export interface paths {
         /**
          * Проверить черновик протокола
          * @description Проверить форму, подтвердить клинрек и вернуть атомарные пункты.
-         *
-         *     Ничего не сохраняет: идентификатора протокола в ответе нет, черновик живёт только в
-         *     интерфейсе. Это первый шаг проверки — сама проверка на соответствие клинреку появится
-         *     следующим изменением.
-         *
-         *     Обработчик объявлен синхронным: чтение метаданных клинрека блокирующее, и FastAPI
-         *     выполнит его в рабочем потоке.
          */
         post: operations["validate_protocol_api_protocols_validate_post"];
         delete?: never;
@@ -186,12 +163,29 @@ export interface paths {
         put?: never;
         /**
          * Ответить на вопрос по выбранным клинрекам
-         * @description Ответить по фрагментам выбранных клинреков.
-         *
-         *     Обработчик асинхронный: поиск уходит в рабочий поток внутри сервиса, а вызов модели
-         *     ждёт сеть, не занимая цикл событий.
+         * @description Ответить по фрагментам выбранных клинреков в треде диалога.
          */
         post: operations["ask_api_chat_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/threads/{thread_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Отдать ленту треда диалога
+         * @description Вернуть сохранённые ходы треда для восстановления разговора.
+         */
+        get: operations["thread_api_chat_threads__thread_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -239,6 +233,12 @@ export interface components {
             search: components["schemas"]["SearchInfo"];
             /** Searched Guidelines */
             searched_guidelines?: components["schemas"]["ChatGuidelineRef"][];
+            /**
+             * Thread Id
+             * Format: uuid
+             * @description Тред, к которому относится ответ
+             */
+            thread_id: string;
         };
         /**
          * ChatAskRequest
@@ -257,10 +257,10 @@ export interface components {
              */
             question: string;
             /**
-             * History
-             * @description Лента диалога: влияет только на поисковый запрос
+             * Thread Id
+             * @description Тред диалога; пусто — сервер начинает новый и возвращает его идентификатор
              */
-            history?: components["schemas"]["ChatMessage"][];
+            thread_id?: string | null;
         };
         /**
          * ChatGuidelineRef
@@ -278,39 +278,36 @@ export interface components {
             version: number;
         };
         /**
-         * ChatMessage
-         * @description Сообщение ленты, которое присылает интерфейс.
-         */
-        ChatMessage: {
-            /**
-             * Role
-             * @description Кто написал сообщение
-             * @enum {string}
-             */
-            role: "user" | "assistant";
-            /**
-             * Text
-             * @description Текст сообщения
-             */
-            text: string;
-            /**
-             * Citations
-             * @description Ссылки предыдущего ответа; сервером не используются
-             */
-            citations?: components["schemas"]["ChunkRef"][];
-        };
-        /**
          * ChatStatus
          * @description Чем закончился вопрос.
          * @enum {string}
          */
         ChatStatus: "answered" | "not_found";
         /**
+         * ChatThread
+         * @description Лента треда: ходы в порядке добавления.
+         */
+        ChatThread: {
+            /**
+             * Thread Id
+             * Format: uuid
+             */
+            thread_id: string;
+            /** Turns */
+            turns?: components["schemas"]["ChatTurn"][];
+        };
+        /**
+         * ChatTurn
+         * @description Один ход треда: вопрос врача и ответ на него.
+         */
+        ChatTurn: {
+            /** Question */
+            question: string;
+            answer: components["schemas"]["ChatAnswer"];
+        };
+        /**
          * Chunk
          * @description Фрагмент клинрека: цитата и адрес, по которому её видно в оригинале.
-         *
-         *     Прямоугольников может быть несколько: чанк режется по смыслу и не обязан
-         *     укладываться в одну страницу, а подсветить его нужно целиком.
          */
         Chunk: {
             /**
@@ -386,20 +383,6 @@ export interface components {
             ];
         };
         /**
-         * ChunkRef
-         * @description Ссылка на фрагмент в предыдущем ответе ассистента.
-         *
-         *     Принимается ради того, чтобы клиент мог присылать ленту как есть. В контекст
-         *     прошлые цитаты не попадают: ответ строится только по найденным сейчас фрагментам.
-         */
-        ChunkRef: {
-            /**
-             * Chunk Id
-             * Format: uuid
-             */
-            chunk_id: string;
-        };
-        /**
          * Citation
          * @description Подтверждённая ссылка на фрагмент клинрека.
          */
@@ -445,13 +428,6 @@ export interface components {
         /**
          * Guideline
          * @description Метаданные клинрека. Хранятся рядом с PDF в ``meta.json``.
-         *
-         *     Поля индексации необязательны: манифесты, записанные до её появления, читаются
-         *     как есть, а статус ``uploaded`` означает, что индексация ещё не запускалась.
-         *
-         *     ``icd_codes`` тоже читается с пустым значением по умолчанию: манифест без кодов
-         *     не должен считаться битым и пропадать из библиотеки. Обязательность кодов — на
-         *     входе API, а не в модели хранения.
          */
         Guideline: {
             /**
@@ -534,9 +510,6 @@ export interface components {
         /**
          * IcdDiagnosis
          * @description Диагноз протокола: код МКБ-10 и его название.
-         *
-         *     Название вводится руками: справочника МКБ пока нет, поэтому код и название хранятся
-         *     вместе и не выводятся друг из друга.
          */
         IcdDiagnosis: {
             /**
@@ -571,8 +544,6 @@ export interface components {
         /**
          * ProtocolDraftResponse
          * @description Подтверждённый черновик и пункты, которые пойдут в проверку.
-         *
-         *     Ответ не содержит идентификатора протокола: черновик не сохраняется.
          */
         ProtocolDraftResponse: {
             guideline: components["schemas"]["ProtocolGuidelineRef"];
@@ -629,9 +600,6 @@ export interface components {
         /**
          * ProtocolPrescription
          * @description Назначение: препарат или процедура.
-         *
-         *     Дозировка, кратность и длительность описывают препарат; для процедуры они запрещены —
-         *     иначе сервер молча принимает бессмысленные данные.
          */
         ProtocolPrescription: {
             /**
@@ -1121,7 +1089,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Клинрек не найден */
+            /** @description Клинрек или тред не найдены */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1144,19 +1112,57 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description LLM недоступна или отказала */
+            /** @description Сервис эмбеддингов или LLM недоступен либо отказал */
             502: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Векторное хранилище недоступно */
+            /** @description Векторное хранилище или хранилище тредов недоступно */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    thread_api_chat_threads__thread_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatThread"];
+                };
+            };
+            /** @description Тред не найден */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

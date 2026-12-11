@@ -5,18 +5,21 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AppRoutes } from '../App'
-import type { ChatAnswer } from '../api/chat'
+import type { ChatAnswer, ChatThread } from '../api/chat'
 import type { Guideline } from '../api/guidelines'
+import { readThreadId, writeThreadId } from '../store/chat'
 import { ChatSessionProvider } from '../store/chatSession'
 import { ChatPage } from './ChatPage'
 
 const GUIDELINE_ID = '7434ecc7-58ec-4925-9b93-cb4d507646ca'
 const CHUNK_ID = '4f1d6e2a-1111-4222-8333-944455556666'
+const THREAD_ID = '1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa'
 const QUESTION = 'до какого давления снижать пациенту 60 лет?'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.localStorage.clear()
 })
 
 const GUIDELINE: Guideline = {
@@ -54,6 +57,7 @@ function answered(): ChatAnswer {
     ],
     search: { expression: 'целевой уровень АД', rewritten: true, constraints_lost: 0 },
     searched_guidelines: [{ guideline_id: GUIDELINE_ID, title: 'Гипертензия', version: 1 }],
+    thread_id: THREAD_ID,
   }
 }
 
@@ -61,12 +65,25 @@ function notFound(): ChatAnswer {
   return { ...answered(), status: 'not_found', answer: null, citations: [] }
 }
 
-/** Подменить сеть: список документов и ответ чата. */
-function stubApi(ask: () => ChatAnswer | { status: number; detail: string }) {
+/** Подменить сеть: список документов, ответ чата и лента треда. */
+function stubApi(
+  ask: () => ChatAnswer | { status: number; detail: string },
+  thread?: () => ChatThread | { status: number; detail: string },
+) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url.startsWith('/api/guidelines')) {
       return new Response(JSON.stringify([GUIDELINE]), { status: 200 })
+    }
+    if (url.startsWith('/api/chat/threads/')) {
+      const result = thread?.() ?? {
+        thread_id: THREAD_ID,
+        turns: [{ question: QUESTION, answer: answered() }],
+      }
+      if ('status' in result && typeof result.status === 'number') {
+        return new Response(JSON.stringify({ detail: result.detail }), { status: result.status })
+      }
+      return new Response(JSON.stringify(result), { status: 200 })
     }
     const result = ask()
     if ('status' in result && typeof result.status === 'number') {
@@ -257,20 +274,34 @@ describe('ChatPage', () => {
     expect(screen.getByText(/Снижать до 140\/90/)).toBeTruthy()
   })
 
-  it('после перезагрузки страницы лента пуста', async () => {
+  it('после перезагрузки страницы лента восстанавливается из треда', async () => {
+    const user = userEvent.setup()
     stubApi(answered)
     const first = renderApp()
-    await screen.findByText('Спросите клинические рекомендации')
+
+    await user.type(await screen.findByLabelText('Вопрос по клинрекам'), QUESTION)
+    await user.click(screen.getByRole('button', { name: 'Отправить' }))
+    await screen.findByText(/Снижать до 140\/90/)
     first.unmount()
 
     renderApp()
 
-    // Новый провайдер сессии — новый разговор: прошлых реплик нет
-    expect(await screen.findByText('Спросите клинические рекомендации')).toBeTruthy()
-    expect(screen.queryByText(QUESTION)).toBeNull()
+    // Новый провайдер сессии, но тред сохранён: сервер возвращает прошлые ходы
+    expect(await screen.findByText(QUESTION)).toBeTruthy()
+    expect(screen.getByText(/Снижать до 140\/90/)).toBeTruthy()
   })
 
-  it('«Новый чат» очищает ленту', async () => {
+  it('удалённый тред не считается ошибкой: разговор начинается заново', async () => {
+    writeThreadId(THREAD_ID)
+    stubApi(answered, () => ({ status: 404, detail: 'chat thread not found' }))
+
+    renderApp()
+
+    expect(await screen.findByText('Спросите клинические рекомендации')).toBeTruthy()
+    await waitFor(() => expect(readThreadId()).toBeNull())
+  })
+
+  it('«Новый чат» очищает ленту и забывает тред', async () => {
     const user = userEvent.setup()
     stubApi(answered)
     renderApp()
@@ -278,10 +309,12 @@ describe('ChatPage', () => {
     await user.type(await screen.findByLabelText('Вопрос по клинрекам'), QUESTION)
     await user.click(screen.getByRole('button', { name: 'Отправить' }))
     await screen.findByText(/Снижать до 140\/90/)
+    expect(readThreadId()).toBe(THREAD_ID)
 
     await user.click(screen.getByRole('button', { name: 'Новый чат' }))
 
     expect(screen.queryByText(QUESTION)).toBeNull()
     expect(screen.getByText('Спросите клинические рекомендации')).toBeTruthy()
+    expect(readThreadId()).toBeNull()
   })
 })

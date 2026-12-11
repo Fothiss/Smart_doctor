@@ -1,21 +1,27 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
-  type ChatEntry,
-  HISTORY_WINDOW,
   askRequest,
-  buildHistory,
   canAsk,
   citationHref,
   citationIndex,
+  clearThreadId,
   isAnswered,
   readSelectedDocs,
+  readThreadId,
   writeSelectedDocs,
+  writeThreadId,
 } from './chat'
 import type { ChatAnswer } from '../api/chat'
 
 const GUIDELINE_ID = '7434ecc7-58ec-4925-9b93-cb4d507646ca'
 const CHUNK_ID = '4f1d6e2a-1111-4222-8333-944455556666'
+const THREAD_ID = '1c9c1f3e-0f0c-4c1a-9f43-7d6b70a0b6aa'
+
+afterEach(() => {
+  window.localStorage.clear()
+})
 
 function answer(overrides: Partial<ChatAnswer> = {}): ChatAnswer {
   return {
@@ -35,12 +41,9 @@ function answer(overrides: Partial<ChatAnswer> = {}): ChatAnswer {
     ],
     search: { expression: 'целевой уровень АД', rewritten: true, constraints_lost: 0 },
     searched_guidelines: [{ guideline_id: GUIDELINE_ID, title: 'Гипертензия', version: 1 }],
+    thread_id: THREAD_ID,
     ...overrides,
   }
-}
-
-function entry(question: string): ChatEntry {
-  return { question, answer: answer() }
 }
 
 describe('выбранные документы в адресе', () => {
@@ -81,27 +84,29 @@ describe('готовность вопроса', () => {
   })
 })
 
-describe('окно истории', () => {
-  it('оставляет только последние сообщения окна', () => {
-    const entries = [entry('первый'), entry('второй'), entry('третий')]
+describe('тред диалога', () => {
+  it('запоминает и забывает идентификатор треда', () => {
+    expect(readThreadId()).toBeNull()
 
-    const history = buildHistory(entries)
+    writeThreadId(THREAD_ID)
 
-    expect(history).toHaveLength(HISTORY_WINDOW)
-    expect(history[history.length - 1]?.text).toBe('Снижать до 140/90 [1].')
-    expect(history.some((message) => message.text === 'первый')).toBe(false)
+    expect(readThreadId()).toBe(THREAD_ID)
+
+    clearThreadId()
+
+    expect(readThreadId()).toBeNull()
   })
 
-  it('нулевое окно отключает историю', () => {
-    expect(buildHistory([entry('вопрос')], 0)).toEqual([])
-  })
-
-  it('в запрос уходят выбранные документы и текст вопроса', () => {
-    const request = askRequest([GUIDELINE_ID], '  вопрос  ', [])
+  it('в запрос уходят выбранные документы, текст вопроса и тред', () => {
+    const request = askRequest([GUIDELINE_ID], '  вопрос  ', THREAD_ID)
 
     expect(request.guideline_ids).toEqual([GUIDELINE_ID])
     expect(request.question).toBe('вопрос')
-    expect(request.history).toEqual([])
+    expect(request.thread_id).toBe(THREAD_ID)
+  })
+
+  it('без треда запрос просит сервер начать новый', () => {
+    expect(askRequest([GUIDELINE_ID], 'вопрос').thread_id).toBeUndefined()
   })
 })
 

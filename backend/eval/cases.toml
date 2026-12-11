@@ -11,7 +11,7 @@
 # невыполним: переписывание не добавляет условий, которых врач не называл. Проверку
 # делает `run.py --check`.
 
-guideline_id = "b61b9483-d324-4048-a365-500e6fc04869"
+guideline_id = "b615f029-b1ac-45b9-84c5-6e156244f822"
 title = "Гипертензия, КР 62/3"
 
 # --- Одиночные вопросы: проверяют извлечение фрагментов -----------------------
@@ -20,49 +20,49 @@ title = "Гипертензия, КР 62/3"
 id = "bp-first-target"
 question = "до какого уровня снижать артериальное давление пациентам с гипертензией, получающим лечение?"
 expect_expression = ["лечен"]
-expect_chunk_ids = ["1c616d24-3848-5616-af5b-74e4b142c60b"]
+expect_chunk_ids = ["9074980e-7024-5d95-9008-85ce34e4a0fc"]
 
 [[cases]]
 id = "bp-elderly-isah"
 question = "до каких цифр снижать систолическое давление пациенту 80 лет с изолированной систолической гипертензией?"
 expect_expression = ["80 лет", "систолическ"]
-expect_chunk_ids = ["db0a3cc2-9c02-5403-9d49-7b30e5ac786c", "447d7003-0867-57d1-ba65-d33d4e537208"]
+expect_chunk_ids = ["0529ef71-f037-57ac-9822-fc7ec7dd1d7a", "ba5788d9-a9b9-5b2e-abb2-7dd2252c4b4b"]
 
 [[cases]]
 id = "drug-classes-five"
 question = "какие 5 классов препаратов составляют основу антигипертензивной терапии?"
 expect_expression = ["5 классов"]
-expect_chunk_ids = ["8158d07d-d520-506b-9254-9ecebc0fe56d"]
+expect_chunk_ids = ["85e305e9-9eb3-5cec-a102-f82d7661f0f7"]
 
 [[cases]]
 id = "combination-two-drugs"
 question = "достаточно ли одному пациенту одного препарата или большинству нужна комбинация двух препаратов?"
 expect_expression = ["двух препаратов"]
-expect_chunk_ids = ["ef4ebbe7-4ece-5013-8969-bd5ec79edaae", "f7fc4ef6-1e01-5230-8a0e-fe8f61e3477c"]
+expect_chunk_ids = ["feab9c54-180d-5233-aa69-6d1b4f2225a2", "b76b73af-a3b5-5a9a-8b1d-3c5f60008a64"]
 
 [[cases]]
 id = "acei-hyperkalemia"
 question = "можно ли назначать иАПФ и БРА при калии 5,5 ммоль/л?"
 expect_expression = ["иапф", "5,5"]
-expect_chunk_ids = ["58564cd4-08e8-5aad-a43e-e62b0b42976c"]
+expect_chunk_ids = ["a6c7f936-2697-5ef1-a039-0483540877ee"]
 
 [[cases]]
 id = "ckd-start-level"
 question = "с какого уровня давления начинать лечение при ХБП?"
 expect_expression = ["хбп|хроническая болезнь почек"]
-expect_chunk_ids = ["63b68f83-443c-5ea6-b9f6-d8bc80fed657"]
+expect_chunk_ids = ["96b85922-f7a2-5338-9498-cdde8b301382"]
 
 [[cases]]
 id = "resistant-definition"
 question = "когда артериальную гипертензию считают резистентной к лечению?"
 expect_expression = ["резистентн"]
-expect_chunk_ids = ["9ebd99cb-1dc6-584a-8e64-7ce21de05ea5", "48293504-b850-57f7-8828-befb25b37b7f"]
+expect_chunk_ids = ["2e168ad3-fd3e-59ac-8c37-f2c7fd5e4ef6", "e8a46d50-faea-58b0-902c-e2dee4e34676"]
 
 [[cases]]
 id = "crisis-rate"
 question = "на сколько процентов можно снизить давление за первые 2 часа при гипертоническом кризе?"
 expect_expression = ["криз", "2 часа"]
-expect_chunk_ids = ["19b0fec1-2f19-5a83-8ec0-1439dcb9d435", "a929a417-f0fb-5918-b24a-5c1920a086ea"]
+expect_chunk_ids = ["49b6d7fe-6372-535a-a182-bc6000237e8c", "f87f9782-2fca-5ce9-a781-2bbff8805daa"]
 
 # --- Уточнения: проверяют, что переписывание сохраняет условия из истории ------
 
@@ -70,7 +70,7 @@ expect_chunk_ids = ["19b0fec1-2f19-5a83-8ec0-1439dcb9d435", "a929a417-f0fb-5918-
 id = "fu-elderly-tolerance"
 question = "а если он плохо переносит снижение давления?"
 expect_expression = ["80 лет"]
-expect_chunk_ids = ["db0a3cc2-9c02-5403-9d49-7b30e5ac786c", "c7885fe1-3eba-581e-9aa8-6c894bd293f9"]
+expect_chunk_ids = ["0529ef71-f037-57ac-9822-fc7ec7dd1d7a", "7882ff5f-49d2-5a0b-9420-0d0e973b0104"]
 
 [[cases.history]]
 role = "user"
@@ -84,7 +84,7 @@ text = "Целевые значения систолического давле�
 id = "fu-ckd-diabetes"
 question = "а если у него ещё и сахарный диабет?"
 expect_expression = ["хбп|хроническая болезнь почек"]
-expect_chunk_ids = ["63b68f83-443c-5ea6-b9f6-d8bc80fed657", "389e1e73-188b-5783-9832-08f36ab2a38f"]
+expect_chunk_ids = ["96b85922-f7a2-5338-9498-cdde8b301382", "cecbda45-4590-51d2-b57c-5109ba8f033f"]
 
 [[cases.history]]
 role = "user"
@@ -98,7 +98,7 @@ text = "Порог начала терапии при ХБП приведён в
 id = "fu-ckd-diuretic"
 question = "а если функция почек ухудшится до 25?"
 expect_expression = ["скф"]
-expect_chunk_ids = ["2a7fc5d4-41c2-566d-b3f4-ed93d8552b89", "5153376d-7ee7-5464-ba89-59499c3c48c8"]
+expect_chunk_ids = ["c1f4ba36-a842-5474-9205-9c17883b4882", "985d2833-b7d1-5f8b-8d41-8c3a55828ccb"]
 
 [[cases.history]]
 role = "user"
@@ -112,7 +112,7 @@ text = "Выбор диуретика по стадиям ХБП описан в
 id = "fu-pregnancy-tolerance"
 question = "а если давление снизится слишком сильно?"
 expect_expression = ["беременн"]
-expect_chunk_ids = ["588c388b-0194-51dd-b235-7cc5ee213c55"]
+expect_chunk_ids = ["30b297e9-a74b-5926-be81-ece9fda13e4f"]
 
 [[cases.history]]
 role = "user"
@@ -126,7 +126,7 @@ text = "Целевой диапазон диастолического давл�
 id = "fu-acei-ckd"
 question = "а если калий вырос до 5,6?"
 expect_expression = ["иапф"]
-expect_chunk_ids = ["58564cd4-08e8-5aad-a43e-e62b0b42976c", "388c9321-0f8f-5073-a2d5-0c703c56a812"]
+expect_chunk_ids = ["a6c7f936-2697-5ef1-a039-0483540877ee", "c913a2a1-78a9-5e1f-b691-97fb05274d1c"]
 
 [[cases.history]]
 role = "user"
@@ -140,7 +140,7 @@ text = "Ограничения для иАПФ при ХБП перечисле�
 id = "fu-resistance-step4"
 question = "а что добавить четвёртым?"
 expect_expression = ["диуретик"]
-expect_chunk_ids = ["9ebd99cb-1dc6-584a-8e64-7ce21de05ea5", "4e90cb95-7866-5cd0-8bcd-1f09592d6030"]
+expect_chunk_ids = ["2e168ad3-fd3e-59ac-8c37-f2c7fd5e4ef6", "c6bb6e51-2a0b-5d96-a83f-03e6062fd876"]
 
 [[cases.history]]
 role = "user"
@@ -154,7 +154,7 @@ text = "Критерии резистентной гипертензии пер�
 id = "fu-postpartum"
 question = "а какие препараты разрешены при кормлении?"
 expect_expression = ["родов"]
-expect_chunk_ids = ["d086c62b-eaaa-5ff0-841c-47ce39b188cd", "ff0f4388-12c3-5c63-ab32-b770481674c1"]
+expect_chunk_ids = ["114d96d9-67c7-501f-9962-b46ddefdcf9e", "5dcc4c9a-c20a-51df-95da-6aef75bf959b"]
 
 [[cases.history]]
 role = "user"
@@ -168,7 +168,7 @@ text = "Длительность терапии после родов указа
 id = "fu-crisis-speed"
 question = "а насколько быстро за первые два часа?"
 expect_expression = ["криз"]
-expect_chunk_ids = ["a929a417-f0fb-5918-b24a-5c1920a086ea", "19b0fec1-2f19-5a83-8ec0-1439dcb9d435"]
+expect_chunk_ids = ["f87f9782-2fca-5ce9-a781-2bbff8805daa", "49b6d7fe-6372-535a-a182-bc6000237e8c"]
 
 [[cases.history]]
 role = "user"

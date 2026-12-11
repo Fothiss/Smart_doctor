@@ -12,6 +12,7 @@ from app.config.embedding import DEFAULT_DIMENSION, DEFAULT_MODEL_ID, EmbeddingS
 from app.config.gigachat import GigaChatSettings
 from app.config.llm import LLMProvider, LLMSettings, StructuredMethod
 from app.config.settings import Settings, get_settings
+from app.config.tracing import TracingSettings
 
 __all__ = [
     "BACKEND_DIR",
@@ -30,5 +31,6 @@ __all__ = [
     "QdrantMode",
     "Settings",
     "StructuredMethod",
+    "TracingSettings",
     "get_settings",
 ]

@@ -1,6 +1,8 @@
 """Сборка FastAPI-приложения."""
 
+import asyncio
 import logging
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -19,6 +21,7 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None, runtime: Runtime | None = None) -> FastAPI:
     """Собрать приложение со всеми роутерами."""
     settings = settings if settings is not None else get_settings()
+    settings.tracing.apply()
     resolved = runtime if runtime is not None else Runtime(settings)
 
     @asynccontextmanager
@@ -52,9 +55,14 @@ def main() -> None:
         level=settings.backend.log_level.upper(),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    uvicorn.run(
-        create_app(settings),
-        host=settings.backend.host,
-        port=settings.backend.port,
-        log_level=settings.backend.log_level.lower(),
-    )
+    app = create_app(settings)
+    host = settings.backend.host
+    port = settings.backend.port
+    log_level = settings.backend.log_level.lower()
+    if sys.platform == "win32":
+        # Асинхронный psycopg не работает в ProactorEventLoop, а uvicorn на Windows
+        # запускается именно в нём: цикл задаётся явно, иначе треды не открываются
+        server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level=log_level))
+        asyncio.run(server.serve(), loop_factory=asyncio.SelectorEventLoop)
+        return
+    uvicorn.run(app, host=host, port=port, log_level=log_level)

@@ -95,6 +95,25 @@ class ChatGuidelineNotReadyError(ChatError):
         self.guideline = guideline
 
 
+class ChatThreadNotFoundError(ChatError):
+    """Треда диалога нет: его нужно начинать заново, а не продолжать."""
+
+    status_code = 404
+
+    def __init__(self, thread_id: UUID) -> None:
+        super().__init__(f"chat thread {thread_id} not found")
+        self.thread_id = thread_id
+
+
+class ChatThreadStoreError(ChatError):
+    """Хранилище тредов недоступно: без него диалог не продолжить."""
+
+    status_code = 503
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"thread store is unavailable: {reason}")
+
+
 class ProtocolError(AppError):
     """Базовая ошибка работы с черновиком протокола."""
 

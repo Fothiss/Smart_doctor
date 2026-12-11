@@ -1,21 +1,20 @@
 /**
- * Состояние чата: выбранные документы, лента и разбор ответа.
+ * Состояние чата: выбранные документы, лента, тред и разбор ответа.
  *
  * Чистые функции без React: экран остаётся презентационным, а правила — какие документы
- * можно выбрать, сколько сообщений уходит в окно истории, как собрать запрос — проверяются
- * тестами без браузера.
+ * можно выбрать, как собрать запрос, какой тред продолжать — проверяются тестами без браузера.
  */
 
-import type { ChatAnswer, ChatAskRequest, ChatCitation, ChatMessage } from '../api/chat'
+import type { ChatAnswer, ChatAskRequest, ChatCitation } from '../api/chat'
 
 /** Параметр адреса со списком выбранных клинреков. */
 export const DOCS_PARAM = 'docs'
 
-/** Сколько последних сообщений влияет на поисковый запрос: столько же, сколько на сервере. */
-export const HISTORY_WINDOW = 4
-
 /** Столько документов можно выбрать в одном вопросе. */
 export const MAX_DOCS = 5
+
+/** Ключ треда в браузере: по нему сервер находит сохранённую ленту. */
+const THREAD_STORAGE_KEY = 'smart-doctor.chat-thread'
 
 /** Одна пара «вопрос — ответ» в ленте. */
 export type ChatEntry = {
@@ -74,41 +73,35 @@ export function isAnswered(answer: ChatAnswer): boolean {
   )
 }
 
-/**
- * Собрать окно истории из ленты.
- *
- * Каждая реплика даёт два сообщения, поэтому окно в четыре сообщения — это две последние
- * пары. Прошлые ответы уходят только текстом: их цитаты сервер не использует.
- */
-export function buildHistory(
-  entries: readonly ChatEntry[],
-  window: number = HISTORY_WINDOW,
-): ChatMessage[] {
-  const messages: ChatMessage[] = []
-  for (const entry of entries) {
-    messages.push({ role: 'user', text: entry.question })
-    if (typeof entry.answer.answer === 'string' && entry.answer.answer !== '') {
-      messages.push({
-        role: 'assistant',
-        text: entry.answer.answer,
-        citations: citationsOf(entry.answer).map((citation) => ({ chunk_id: citation.chunk_id })),
-      })
-    }
-  }
-  return window > 0 ? messages.slice(-window) : []
-}
-
-/** Собрать тело запроса к серверу. */
+/** Собрать тело запроса к серверу: тред продолжается, если его идентификатор известен. */
 export function askRequest(
   ids: readonly string[],
   question: string,
-  entries: readonly ChatEntry[],
+  threadId: string | null = null,
 ): ChatAskRequest {
-  return {
+  const body: ChatAskRequest = {
     guideline_ids: [...ids],
     question: question.trim(),
-    history: buildHistory(entries),
   }
+  if (threadId !== null) {
+    body.thread_id = threadId
+  }
+  return body
+}
+
+/** Идентификатор текущего треда; `null` — разговор начинается с начала. */
+export function readThreadId(): string | null {
+  return window.localStorage.getItem(THREAD_STORAGE_KEY)
+}
+
+/** Запомнить тред, чтобы следующая реплика продолжила его. */
+export function writeThreadId(threadId: string): void {
+  window.localStorage.setItem(THREAD_STORAGE_KEY, threadId)
+}
+
+/** Забыть тред: «Новый чат» начинает разговор заново. */
+export function clearThreadId(): void {
+  window.localStorage.removeItem(THREAD_STORAGE_KEY)
 }
 
 /** Адрес фрагмента в просмотрщике: открывается на нужной странице с подсветкой. */

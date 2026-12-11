@@ -1,31 +1,35 @@
-"""Проверки сервиса чата: отказы по запросу, ссылки, статус «не найдено»."""
+"""Проверки чата: отказы по запросу, ссылки, статус «не найдено», память треда."""
 
+import logging
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from fakes import FakeEmbedder, FakeLLM, FakeSearchStore
+from fakes import FakeEmbedder, FakeLLM, FakeSearchStore, FakeThreadStore
 
-from app.application.chat import (
-    ChatGuidelineNotFoundError,
-    ChatGuidelineNotReadyError,
-    ChatRequestError,
-    ChatService,
-)
+from app.application.chat import ChatService
+from app.application.chat_graph import ChatGraph
 from app.application.guidelines import GuidelineService
 from app.application.prompts.rewrite import SearchQuery
 from app.application.query_rewrite import QueryRewriter
 from app.application.retrieval import RetrievalService
-from app.application.schemas.chat import ChatAskRequest, ChatMessage, ChatStatus
+from app.application.schemas.chat import ChatAskRequest, ChatStatus
 from app.config import ChatSettings
 from app.domain.chat import LlmAnswer, LlmCitation
 from app.domain.chunk import Chunk, ChunkRect
+from app.domain.errors import (
+    ChatGuidelineNotFoundError,
+    ChatGuidelineNotReadyError,
+    ChatRequestError,
+    ChatThreadNotFoundError,
+)
 from app.domain.guideline import Guideline, GuidelineStatus
 from app.infrastructure.vector_store import ScoredChunk
 
 CHUNK_TEXT = "Целевой уровень АД — ниже 140/90 мм рт. ст. При хорошей переносимости — 130/80."
 QUESTION = "до какого давления снижать пациенту 60 лет?"
 THESIS = "целевой уровень артериального давления у пациента 60 лет"
+QUOTE = "ниже 140/90 мм рт. ст."
 
 
 def _ready_guideline(
@@ -77,25 +81,34 @@ def _found(guideline_id: UUID, text: str = CHUNK_TEXT) -> ScoredChunk:
 
 
 def _service(
-    guidelines: GuidelineService, llm: FakeLLM, found: list[ScoredChunk], **settings: object
+    guidelines: GuidelineService,
+    llm: FakeLLM,
+    found: list[ScoredChunk],
+    *,
+    thread_store: FakeThreadStore | None = None,
+    **settings: object,
 ) -> ChatService:
-    return ChatService(
+    chat = ChatSettings(**settings)
+    graph = ChatGraph(
         guidelines=guidelines,
+        rewriter=QueryRewriter(llm, window=chat.history_window),
         retrieval=RetrievalService(FakeEmbedder(), FakeSearchStore(found), top_k=8),
-        rewriter=QueryRewriter(llm, window=4),
         llm=llm,
-        settings=ChatSettings(**settings),
-    )
+        settings=chat,
+    ).compile((thread_store or FakeThreadStore()).saver)
+    return ChatService(graph)
 
 
-def _request(guideline_ids: list[UUID], question: str = QUESTION) -> ChatAskRequest:
-    return ChatAskRequest(guideline_ids=guideline_ids, question=question)
+def _request(
+    guideline_ids: list[UUID], question: str = QUESTION, thread_id: UUID | None = None
+) -> ChatAskRequest:
+    return ChatAskRequest(guideline_ids=guideline_ids, question=question, thread_id=thread_id)
 
 
 async def test_answer_with_confirmed_citation(service: GuidelineService) -> None:
     """Подтверждённая ссылка даёт статус answered и адрес фрагмента."""
     guideline = _ready_guideline(service)
-    llm = FakeLLM(_thesis(), _answer(LlmCitation(n=1, quote="ниже 140/90 мм рт. ст.")))
+    llm = FakeLLM(_thesis(), _answer(LlmCitation(n=1, quote=QUOTE)))
 
     result = await _service(service, llm, [_found(guideline.guideline_id)]).ask(
         _request([guideline.guideline_id])
@@ -108,6 +121,7 @@ async def test_answer_with_confirmed_citation(service: GuidelineService) -> None
     assert result.citations[0].page == 9
     assert result.search.expression == THESIS
     assert [item.title for item in result.searched_guidelines] == ["Гипертензия"]
+    assert result.thread_id is not None
 
 
 async def test_empty_question_is_rejected(service: GuidelineService) -> None:
@@ -156,7 +170,7 @@ async def test_not_ready_guideline_is_rejected(service: GuidelineService) -> Non
 async def test_duplicate_guidelines_are_squashed(service: GuidelineService) -> None:
     """Дважды выбранный документ не превращается в два документа."""
     guideline = _ready_guideline(service)
-    llm = FakeLLM(_thesis(), _answer(LlmCitation(n=1, quote="ниже 140/90 мм рт. ст.")))
+    llm = FakeLLM(_thesis(), _answer(LlmCitation(n=1, quote=QUOTE)))
 
     result = await _service(service, llm, [_found(guideline.guideline_id)]).ask(
         _request([guideline.guideline_id, guideline.guideline_id])
@@ -175,6 +189,19 @@ async def test_empty_retrieval_does_not_call_answer_model(service: GuidelineServ
     assert result.status is ChatStatus.NOT_FOUND
     assert result.answer is None
     assert len(llm.calls) == 1  # только переписывание запроса
+
+
+async def test_refusal_is_saved_as_turn(service: GuidelineService) -> None:
+    """Отказ по существу вопроса тоже ход треда: уточнение опирается на заданный вопрос."""
+    guideline = _ready_guideline(service)
+    llm = FakeLLM(_thesis())
+    chat = _service(service, llm, [])
+
+    result = await chat.ask(_request([guideline.guideline_id]))
+    feed = await chat.thread(result.thread_id)
+
+    assert [turn.question for turn in feed.turns] == [QUESTION]
+    assert feed.turns[0].answer.status is ChatStatus.NOT_FOUND
 
 
 async def test_answer_without_citations_is_not_found(service: GuidelineService) -> None:
@@ -215,7 +242,7 @@ async def test_partial_citations_keep_answer_text_clean(service: GuidelineServic
         LlmAnswer(
             answer="Снижать до 140/90 [1], контроль каждые 2 недели [2].",
             citations=[
-                LlmCitation(n=1, quote="ниже 140/90 мм рт. ст."),
+                LlmCitation(n=1, quote=QUOTE),
                 LlmCitation(n=2, quote="каждые 2 недели у врача"),
             ],
         ),
@@ -229,17 +256,82 @@ async def test_partial_citations_keep_answer_text_clean(service: GuidelineServic
     assert result.answer == "Снижать до 140/90 [1], контроль каждые 2 недели."
 
 
-async def test_history_reaches_rewrite_prompt(service: GuidelineService) -> None:
-    """Окно истории влияет на поисковый запрос, но не на текст ответа."""
+async def test_followup_uses_saved_turn(service: GuidelineService) -> None:
+    """Второй вопрос без истории опирается на сохранённый ход треда."""
     guideline = _ready_guideline(service)
-    llm = FakeLLM(_thesis(), _answer(LlmCitation(n=1, quote="ниже 140/90 мм рт. ст.")))
-    request = ChatAskRequest(
-        guideline_ids=[guideline.guideline_id],
-        question="а ночью?",
-        history=[ChatMessage(role="user", text="до какого давления снижать?")],
+    llm = FakeLLM(
+        _thesis(),
+        _answer(LlmCitation(n=1, quote=QUOTE)),
+        _thesis("целевой уровень артериального давления ночью"),
+        _answer(LlmCitation(n=1, quote=QUOTE)),
     )
+    chat = _service(service, llm, [_found(guideline.guideline_id)])
 
-    await _service(service, llm, [_found(guideline.guideline_id)]).ask(request)
+    first = await chat.ask(_request([guideline.guideline_id]))
+    second = await chat.ask(_request([guideline.guideline_id], "а ночью?", first.thread_id))
 
-    assert "до какого давления снижать?" in llm.calls[0][1]
-    assert "а ночью?" not in llm.calls[1][1].split("Вопрос врача:")[0]
+    assert second.thread_id == first.thread_id
+    assert QUESTION in llm.calls[2][1]
+    assert "а ночью?" in llm.calls[2][1]
+    feed = await chat.thread(first.thread_id)
+    assert [turn.question for turn in feed.turns] == [QUESTION, "а ночью?"]
+
+
+async def test_window_keeps_last_messages_only(service: GuidelineService) -> None:
+    """Окно в четыре сообщения — две последние пары, более ранние реплики не влияют."""
+    guideline = _ready_guideline(service)
+    questions = ["первый вопрос", "второй вопрос", "третий вопрос", "четвёртый вопрос"]
+    llm = FakeLLM(
+        *[
+            response
+            for index in range(len(questions))
+            for response in (
+                _thesis(f"тезис номер {index}"),
+                _answer(LlmCitation(n=1, quote=QUOTE)),
+            )
+        ]
+    )
+    chat = _service(service, llm, [_found(guideline.guideline_id)])
+
+    result = await chat.ask(_request([guideline.guideline_id], questions[0]))
+    for question in questions[1:]:
+        result = await chat.ask(_request([guideline.guideline_id], question, result.thread_id))
+
+    prompt = llm.calls[6][1]
+    assert questions[2] in prompt
+    assert questions[3] in prompt
+    assert questions[0] not in prompt
+
+
+async def test_retrieval_is_logged_without_text(
+    service: GuidelineService, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Событие поиска содержит адреса и близость фрагментов, но не их текст."""
+    guideline = _ready_guideline(service)
+    found = _found(guideline.guideline_id)
+    llm = FakeLLM(_thesis(), _answer(LlmCitation(n=1, quote=QUOTE)))
+    chat = _service(service, llm, [found])
+
+    with caplog.at_level(logging.INFO, logger="app.application.chat_graph"):
+        await chat.ask(_request([guideline.guideline_id]))
+
+    record = next(item for item in caplog.records if "Chat retrieval" in item.getMessage())
+    message = record.getMessage()
+    assert str(found.chunk.chunk_id) in message
+    assert "0.8000" in message
+    assert CHUNK_TEXT not in message
+    assert QUESTION not in message
+
+
+async def test_unknown_thread_is_rejected(service: GuidelineService) -> None:
+    """Продолжать несуществующий тред нельзя: это ошибка, а не новый тред."""
+    guideline = _ready_guideline(service)
+    missing = uuid4()
+
+    with pytest.raises(ChatThreadNotFoundError):
+        await _service(service, FakeLLM(), []).ask(
+            _request([guideline.guideline_id], thread_id=missing)
+        )
+
+    with pytest.raises(ChatThreadNotFoundError):
+        await _service(service, FakeLLM(), []).thread(missing)
